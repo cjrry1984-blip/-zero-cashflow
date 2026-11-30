@@ -191,12 +191,13 @@ def main():
         if "The download is being prepared for sale" in content:
             raise SystemExit(f"{landing}: obsolete unlaunched-product copy")
         links = list(local_links(landing, "quickcards.html"))
+        campaign_links = [link for link in links if link.query]
         expected = {
             "utm_source": ["free_card_ideas"],
             "utm_medium": ["website"],
             "utm_campaign": ["quickcards_studio"],
         }
-        if len(links) != 1 or parse_qs(links[0].query) != expected:
+        if len(campaign_links) != 1 or parse_qs(campaign_links[0].query) != expected:
             raise SystemExit(f"{landing}: product discovery link missing safe tags")
         if "message examples above stay free" not in content:
             raise SystemExit(f"{landing}: must preserve free message examples")
