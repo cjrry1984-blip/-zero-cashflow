@@ -1,8 +1,5 @@
 name: Check public updates and Payhip Follow
 on:
-  schedule:
-    # Daily 07:17 UTC (08:17 CET / 09:17 CEST). Runs may be delayed.
-    - cron: '17 7 * * *'
   workflow_dispatch:
 permissions:
   contents: read
