@@ -49,6 +49,10 @@ Run `python scripts/validate_data.py` to validate both the tool directory and re
 
 The static storefront already links to https://payhip.com/b/Q6StN. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
 
+## Optional product updates
+
+The [updates page](updates.html) links to the public IZZOPAC Payhip store, where the **Follow** button exposes a Payhip-hosted email field. The form opening was inspected on 30 November 2026 without submitting personal data. Signup confirmation, actual email delivery and unsubscribe have **not** been verified. Payhip followers are not automatically added to another marketing list. The IZZOPAC static website does not collect subscriber emails or claim an automated newsletter is active.
+
 ## Storefront checkout status
 
 The [QuickCards](quickcards.html), [Website Auditor](website-auditor.html) and [Chaos Button](chaos-button.html) pages have active Payhip purchase routes for the products listed below. QuickCards also has eight free message pages. Paid ZIP files and private upload assets are stored outside this repository.

@@ -96,7 +96,7 @@ def main():
     landings = [f"quickcards-{name}.html" for name in OCCASIONS]
     checklist = "photography-website-checklist.html"
     files = [
-        "index.html", "sitemap.xml", "privacy.html", "contact.html",
+        "index.html", "sitemap.xml", "privacy.html", "contact.html", "updates.html",
         ACTIVATION_SCRIPT, "data/checkout-links.json", checklist, *REQUIRED, *landings,
     ]
     for page in files:
@@ -119,7 +119,14 @@ def main():
     if not any(parse_qs(link.query).get("utm_campaign") == campaign
                for link in local_links(checklist, "website-auditor.html")):
         raise SystemExit("Photography checklist no longer links to the auditor with its campaign tag")
-    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap and photographer funnel.")
+    follow = [(tag, attrs) for tag, attrs in read_tags("updates.html")
+              if tag == "a" and attrs.get("href") == "https://payhip.com/Izzopac"]
+    if len(follow) != 1:
+        raise SystemExit("Updates page must link once to the verified Payhip Follow entry")
+    privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
+    if "Payhip-hosted email form" not in privacy:
+        raise SystemExit("Privacy page must describe the Payhip-hosted Follow form")
+    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, photographer funnel and Payhip Follow link.")
 
 
 if __name__ == "__main__":
