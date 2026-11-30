@@ -126,7 +126,21 @@ def main():
     privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
     if "Payhip-hosted email form" not in privacy:
         raise SystemExit("Privacy page must describe the Payhip-hosted Follow form")
-    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, photographer funnel and Payhip Follow link.")
+    for page, source in (
+        ("chaos-button.html", "chaos_free"),
+        ("website-auditor.html", "website_auditor"),
+        ("quickcards.html", "quickcards"),
+        ("free-follow-up.html", "free_follow_up"),
+    ):
+        update_links = list(local_links(page, "updates.html"))
+        expected = {
+            "utm_source": [source],
+            "utm_medium": ["website"],
+            "utm_campaign": ["optional_updates"],
+        }
+        if len(update_links) != 1 or parse_qs(update_links[0].query) != expected:
+            raise SystemExit(f"{page}: missing or incorrect optional updates campaign link")
+    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, photographer funnel, Payhip Follow and four opt-in CTAs.")
 
 
 if __name__ == "__main__":
