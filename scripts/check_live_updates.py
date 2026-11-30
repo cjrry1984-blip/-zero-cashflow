@@ -5,6 +5,7 @@ No subscriber data, logins, form submissions or purchases.
 """
 import sys
 from html.parser import HTMLParser
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -67,9 +68,16 @@ def check():
     )
     print("PASS homepage updates link")
 
-    store = get_html(PAYHIP)
-    assert "IZZOPAC" in store.upper(), "Payhip shop body unexpected"
-    print("PASS Payhip public store availability")
+    try:
+        store = get_html(PAYHIP)
+    except HTTPError as exc:
+        if exc.code not in (403, 429):
+            raise
+        print(f"INCONCLUSIVE Payhip rejects automated requests (HTTP {exc.code}); "
+              "check storefront with a browser, not this probe")
+    else:
+        assert "IZZOPAC" in store.upper(), "Payhip shop body unexpected"
+        print("PASS Payhip public store availability")
     print("NOTE: Does not test form submission, email sending or unsubscribe.")
 
 
