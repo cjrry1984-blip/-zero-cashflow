@@ -123,6 +123,22 @@ def main():
               if tag == "a" and attrs.get("href") == "https://payhip.com/Izzopac"]
     if len(follow) != 1:
         raise SystemExit("Updates page must link once to the verified Payhip Follow entry")
+    updates = (ROOT / "updates.html").read_text(encoding="utf-8")
+    updates_tags = read_tags("updates.html")
+    previews = [attrs for tag, attrs in updates_tags
+                if tag == "meta" and attrs.get("property") == "og:title"]
+    if len(previews) != 1 or "IZZOPAC" not in previews[0].get("content", ""):
+        raise SystemExit("Updates page needs one descriptive Open Graph title")
+    if "not a confirmed automated email newsletter" not in updates:
+        raise SystemExit("Updates page must not imply unverified newsletter delivery")
+    if "no need to sign up or buy anything" not in updates:
+        raise SystemExit("Updates page must keep free tools independent of Follow")
+    removal = [attrs.get("href", "") for tag, attrs in updates_tags if tag == "a"
+               and attrs.get("href", "").startswith("mailto:")]
+    if len(removal) != 1 or "Payhip%20Follow%20removal%20request" not in removal[0]:
+        raise SystemExit("Updates page must retain the follower removal contact")
+    if not any(local_links("updates.html", "privacy.html")):
+        raise SystemExit("Updates page must link to its privacy disclosure")
     privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
     if "Payhip-hosted email form" not in privacy:
         raise SystemExit("Privacy page must describe the Payhip-hosted Follow form")
