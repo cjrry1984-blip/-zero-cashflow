@@ -140,7 +140,21 @@ def main():
         }
         if len(update_links) != 1 or parse_qs(update_links[0].query) != expected:
             raise SystemExit(f"{page}: missing or incorrect optional updates campaign link")
-    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, photographer funnel, Payhip Follow and four opt-in CTAs.")
+    for page, campaign in (
+        ("website-auditor.html", "free_website_audit"),
+        ("free-follow-up.html", "free_follow_up_templates"),
+    ):
+        tags = read_tags(page)
+        shares = [attrs for tag, attrs in tags
+                  if tag == "button" and "data-share-resource" in attrs]
+        if len(shares) != 1 or shares[0]["data-share-resource"] != campaign:
+            raise SystemExit(f"{page}: missing or invalid free resource share button")
+        scripts = [attrs.get("src") for tag, attrs in tags if tag == "script"]
+        if scripts.count("assets/share-resource.js") != 1:
+            raise SystemExit(f"{page}: missing shared privacy-friendly share handler")
+    if not (ROOT / "assets/share-resource.js").is_file():
+        raise SystemExit("Missing privacy-friendly share script")
+    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, Payhip Follow, four opt-in CTAs and two share buttons.")
 
 
 if __name__ == "__main__":
