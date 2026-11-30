@@ -131,7 +131,7 @@ def main():
         raise SystemExit("Updates page needs one descriptive Open Graph title")
     if "not a confirmed automated email newsletter" not in updates:
         raise SystemExit("Updates page must not imply unverified newsletter delivery")
-    if "no need to sign up or buy anything" not in updates:
+    if "do not need to sign up or buy anything" not in updates:
         raise SystemExit("Updates page must keep free tools independent of Follow")
     removal = [attrs.get("href", "") for tag, attrs in updates_tags if tag == "a"
                and attrs.get("href", "").startswith("mailto:")]
