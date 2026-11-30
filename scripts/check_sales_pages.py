@@ -185,6 +185,21 @@ def main():
         scripts = [attrs.get("src") for tag, attrs in tags if tag == "script"]
         if scripts.count("assets/share-resource.js") != 1:
             raise SystemExit(f"{page}: missing shared privacy-friendly share handler")
+    for occasion in OCCASIONS:
+        landing = f"quickcards-{occasion}.html"
+        content = (ROOT / landing).read_text(encoding="utf-8")
+        if "The download is being prepared for sale" in content:
+            raise SystemExit(f"{landing}: obsolete unlaunched-product copy")
+        links = list(local_links(landing, "quickcards.html"))
+        expected = {
+            "utm_source": ["free_card_ideas"],
+            "utm_medium": ["website"],
+            "utm_campaign": ["quickcards_studio"],
+        }
+        if len(links) != 1 or parse_qs(links[0].query) != expected:
+            raise SystemExit(f"{landing}: product discovery link missing safe tags")
+        if "message examples above stay free" not in content:
+            raise SystemExit(f"{landing}: must preserve free message examples")
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
     print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
