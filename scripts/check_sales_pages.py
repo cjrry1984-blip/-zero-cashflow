@@ -123,6 +123,39 @@ def main():
               if tag == "a" and attrs.get("href") == "https://payhip.com/Izzopac"]
     if len(follow) != 1:
         raise SystemExit("Updates page must link once to the verified Payhip Follow entry")
+    updates = (ROOT / "updates.html").read_text(encoding="utf-8")
+    updates_tags = read_tags("updates.html")
+    previews = [attrs for tag, attrs in updates_tags
+                if tag == "meta" and attrs.get("property") == "og:title"]
+    if len(previews) != 1 or "IZZOPAC" not in previews[0].get("content", ""):
+        raise SystemExit("Updates page needs one descriptive Open Graph title")
+    if "not a confirmed automated email newsletter" not in updates:
+        raise SystemExit("Updates page must not imply unverified newsletter delivery")
+    if "do not need to sign up or buy anything" not in updates:
+        raise SystemExit("Updates page must keep free tools independent of Follow")
+    removal = [attrs.get("href", "") for tag, attrs in updates_tags if tag == "a"
+               and attrs.get("href", "").startswith("mailto:")]
+    if len(removal) != 1 or "Payhip%20Follow%20removal%20request" not in removal[0]:
+        raise SystemExit("Updates page must retain the follower removal contact")
+    if not any(local_links("updates.html", "privacy.html")):
+        raise SystemExit("Updates page must link to its privacy disclosure")
+    free_cards = list(local_links("updates.html", "quickcards-birthday.html"))
+    expected_cards = {
+        "utm_source": ["updates"],
+        "utm_medium": ["website"],
+        "utm_campaign": ["free_card_ideas"],
+    }
+    if len(free_cards) != 1 or parse_qs(free_cards[0].query) != expected_cards:
+        raise SystemExit("Updates page must link to the free birthday ideas with safe campaign tags")
+    if not (ROOT / "quickcards-birthday.html").is_file():
+        raise SystemExit("Missing destination for free birthday ideas")
+    shares = [attrs for tag, attrs in updates_tags
+              if tag == "button" and "data-share-resource" in attrs]
+    if len(shares) != 1 or shares[0]["data-share-resource"] != "optional_updates":
+        raise SystemExit("Updates page needs one safe share button")
+    scripts = [attrs.get("src") for tag, attrs in updates_tags if tag == "script"]
+    if scripts.count("assets/share-resource.js") != 1:
+        raise SystemExit("Updates page needs the existing privacy-friendly share handler")
     privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
     if "Payhip-hosted email form" not in privacy:
         raise SystemExit("Privacy page must describe the Payhip-hosted Follow form")
@@ -154,7 +187,7 @@ def main():
             raise SystemExit(f"{page}: missing shared privacy-friendly share handler")
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
-    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, Payhip Follow, four opt-in CTAs and two share buttons.")
+    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
 
 
 if __name__ == "__main__":
