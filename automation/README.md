@@ -1,5 +1,9 @@
 # Izzopac Payhip automation — setup and verified status
 
+## Four-product receiver change (2026-12-10; source only)
+
+The example config lists the four storefront keys: Q6StN (Follow-Up Kit), 4YRqo (QuickCards), xCQTj (Website Fix Playbook), kh8iA (Chaos Premium). Before any separately authorized deployment, set `PRODUCT_KEYS` in the actual private Worker configuration to the same comma-separated list and remove the obsolete `PRODUCT_KEY` variable. An old single-key installation still works but continues to filter to that key; an explicitly malformed new list fails closed. No migration is required. Baskets matching multiple keys are stored once per paid transaction, with their entire total; no product-level revenue allocation is implied. Follow-up drafts are product-neutral. Existing rows are retained; earlier filtered or missed events are not backfilled. Confirm historical coverage against Payhip privately. No live deploy, live transaction or real customer data is part of this source change.
+
 ## Live status on 2026-11-02
 
 The receiver is deployed at https://izzopac-payhip.cjrry1984.workers.dev. Cloudflare Workers/D1 Free are configured, with the D1 database restricted to EU jurisdiction. Four credentials are stored as encrypted Cloudflare secrets. Request logging is disabled. Payhip confirmed saving the receiver URL, with `paid` and `refunded` enabled. The secret-bearing URL is intentionally not documented here.
@@ -8,7 +12,7 @@ The public product page was independently checked from the signed-in browser: So
 
 `/health` was verified live with HTTP 200 and `status: ready`, using a real D1 read. The Cloudflare scheduled handler was manually triggered in its runtime, and a private report was read back from the actual D1 `daily_reports` table. The first automatic timer run is scheduled for 2026-11-03 at 07:17 UTC (08:17 Brussels winter). A future timer execution has not yet been observed. The initial public route served stale Hello World code until the correct deployed version was explicitly activated; the final health check returned the receiver JSON.
 
-Five local tests pass against real in-memory SQLite through a D1-compatible adapter: authentication/input validation, deduplication/product filtering/follow-ups/refunds, private aggregate reporting, storage errors and scheduled persistence. These are synthetic local tests, not sales.
+At initial setup, five local tests passed against real in-memory SQLite through a D1-compatible adapter: authentication/input validation, deduplication/product filtering/follow-ups/refunds, private aggregate reporting, storage errors and scheduled persistence. These are synthetic local tests, not sales. The four-product source change adds separate coverage for every configured key, mixed baskets, refunds, and legacy or invalid configuration; consult CI for execution results.
 
 ## Private daily report and follow-ups
 
@@ -60,7 +64,7 @@ Mark a reviewed item complete with `POST /followups/done`, the same admin header
 
 Events only cover deliveries received **after activation**. No historical import or polling is included. A zero report means no matching received events for the previous UTC day, not proof of zero Payhip sales. Late webhooks appear when querying their original event day in D1, but an already generated daily summary is not rewritten. Compare the Payhip dashboard periodically, especially after failures.
 
-Amounts are integer minor units, gross transaction totals for baskets containing Q6StN. Other basket products, tax and fees are not allocated; these are not product-only revenue, profit or accounting records. Never combine currencies. Refunds use `amount_refunded` and `date_refunded`. Dedupe is `paid:id` and `refunded:id:date_refunded:amount_refunded`. Identical partial refunds within one timestamp or cumulative refund semantics need manual reconciliation; Payhip does not expose a distinct refund event ID in its documented example.
+Amounts are integer minor units, gross transaction totals for baskets containing at least one product configured when the event was received. Historical coverage may differ after a configuration change. Other basket products, tax and fees are not allocated; these are not product-only revenue, profit or accounting records. Never combine currencies. Refunds use `amount_refunded` and `date_refunded`. Dedupe is `paid:id` and `refunded:id:date_refunded:amount_refunded`. Identical partial refunds within one timestamp or cumulative refund semantics need manual reconciliation; Payhip does not expose a distinct refund event ID in its documented example.
 
 Only acknowledge a valid event after its database write. Storage failures return 503; Payhip documents retries hourly for up to three hours. Free quota exhaustion or an outage longer than this requires reconciliation/import from Payhip manually. There is no unlimited uptime guarantee or external heartbeat monitor. `/health` checks storage connectivity only, not the Payhip configuration. Keep secrets in Cloudflare/GitHub secret storage and rotate both Payhip and receiver tokens after exposure.
 

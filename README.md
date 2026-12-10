@@ -43,11 +43,11 @@ Run `python scripts/validate_data.py` to validate both the tool directory and re
 
 
 ## First digital product
-`product.html` is the sales page for the Solo Service Business Follow-Up Kit. The paid download bundle is prepared separately and must be uploaded to a payment platform with protected delivery. The website intentionally does not accept orders until a real checkout URL is configured and tested.
+`product.html` is the sales page for the Solo Service Business Follow-Up Kit. The paid download bundle is prepared separately and must be uploaded to a payment platform with protected delivery. The page now links to its Payhip product (Q6StN). A paid purchase and protected delivery for this product remain unverified.
 
 ## Izzopac Payhip sales automation
 
-The static storefront already links to https://payhip.com/b/Q6StN. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
+The static storefront links to four Payhip products. The receiver source now supports all four through PRODUCT_KEYS; the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
 
 ## Optional product updates
 

@@ -5,7 +5,8 @@ workers_dev = true
 preview_urls = false
 # Copy to wrangler.toml (ignored). Stay on Workers Free.
 [vars]
-PRODUCT_KEY = "Q6StN"
+# All four storefront products. Update the private wrangler.toml too.
+PRODUCT_KEYS = "Q6StN,4YRqo,xCQTj,kh8iA"
 [[d1_databases]]
 binding = "DB"
 database_name = "izzopac-sales"

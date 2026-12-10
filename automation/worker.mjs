@@ -8,9 +8,19 @@ export function equal(a,b) {
  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
  let diff=0; for(let i=0;i<a.length;i++) diff |= a.charCodeAt(i)^b.charCodeAt(i); return diff===0;
 }
-export function normalize(p, key, now) {
+// A configured list is authoritative; the old single-key variable remains a
+// compatibility fallback until operators update their private Worker config.
+export function configuredProductKeys(env) {
+ const raw=env.PRODUCT_KEYS ?? env.PRODUCT_KEY;
+ if(typeof raw!=='string') return [];
+ const keys=raw.split(',').map(key=>key.trim());
+ if(!keys.length || keys.some(key=>!(/^[A-Za-z0-9_-]{1,100}$/).test(key))) return [];
+ return [...new Set(keys)];
+}
+export function normalize(p, keys, now) {
+ const allowed=new Set(Array.isArray(keys)?keys:[keys]);
  if (!['paid','refunded'].includes(p.type)) return null;
- if (!Array.isArray(p.items) || !p.items.some(i=>i.product_key===key)) return null;
+ if (!Array.isArray(p.items) || !p.items.some(i=>allowed.has(i?.product_key))) return null;
  // Store the whole transaction total, including other basket items. Never claim product-only revenue.
  const occurred=p.type==='paid'?p.date:p.date_refunded;
  const amount=p.type==='paid'?p.price:p.amount_refunded;
@@ -41,7 +51,7 @@ export async function buildReport(env,now) {
  AND NOT EXISTS(SELECT 1 FROM events r WHERE r.transaction_id=p.transaction_id AND r.type='refunded')`).bind(now-3*86400).first();
  const last=await env.DB.prepare('SELECT MAX(received) AS last_received FROM events').first();
  return {period_start:new Date(start*1000).toISOString(),period_end:new Date(end*1000).toISOString(),
- basis:'whole transactions containing Q6StN; amounts in minor units; currencies separate; webhook observations, not reconciled sales',
+ basis:'whole transactions containing a configured product at receipt; amounts in minor units; currencies separate; webhook observations, not reconciled sales; historical coverage may differ',
  totals:totals.results,followups_due:due.count,last_received:last.last_received,
  warning:'No events does not prove zero sales. Check Payhip dashboard and webhook configuration. Refund duplicates use id/date/amount; reconcile ambiguous partial refunds manually.'};
 }
@@ -58,11 +68,12 @@ export default {
  await env.DB.prepare('SELECT 1').first();return json({status:'ready',sales_verified:false});
  }
  if(url.pathname==='/webhook' && request.method==='POST') {
- if(!env.PAYHIP_API_KEY || !env.WEBHOOK_TOKEN || !env.PRODUCT_KEY) return json({error:'Not configured'},503);
+ const keys=configuredProductKeys(env);
+ if(!env.PAYHIP_API_KEY || !env.WEBHOOK_TOKEN || !keys.length) return json({error:'Not configured'},503);
  if(!equal(url.searchParams.get('token'),env.WEBHOOK_TOKEN))return json({error:'Unauthorized'},401);
  let p;try{p=await readBody(request);}catch{return json({error:'Invalid body (maximum 64 KiB)'},400);}
  if(!equal(p?.signature,await digest(env.PAYHIP_API_KEY)))return json({error:'Unauthorized'},401);
- let e;try{e=normalize(p,env.PRODUCT_KEY,now);}catch{return json({error:'Invalid event'},400);}
+ let e;try{e=normalize(p,keys,now);}catch{return json({error:'Invalid event'},400);}
  if(!e)return json({status:'ignored'});
  const result=await env.DB.prepare(`INSERT OR IGNORE INTO events
  (event_key,transaction_id,type,occurred,received,currency,amount,email,opted_out)
@@ -80,7 +91,7 @@ export default {
  AND p.followup_done=0 AND p.opted_out=0 AND p.email IS NOT NULL AND p.occurred<=?
  AND NOT EXISTS(SELECT 1 FROM events r WHERE r.transaction_id=p.transaction_id AND r.type='refunded')
  ORDER BY p.occurred LIMIT 100`).bind(now-3*86400).all();
- return json({items:rows.results.map(r=>({...r,draft:'Thank you for choosing the Solo Service Business Follow-Up Kit. Have you been able to open the files? Reply if you need help getting started.'})),limit:100});
+ return json({items:rows.results.map(r=>({...r,draft:'Thank you for choosing an IZZOPAC product. Have you been able to access your purchase? Reply if you need help getting started.'})),limit:100});
  }
  if(url.pathname==='/followups/done' && request.method==='POST') {
  let body;try{body=await readBody(request);}catch{return json({error:'Invalid body'},400);}
