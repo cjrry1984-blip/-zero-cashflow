@@ -13,7 +13,7 @@
     if (!raw) continue;
     const target = new URL(raw, location.href);
     const localPath = raw.split(/[?#]/, 1)[0];
-    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html'].includes(localPath);
+    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'free-follow-up.html', 'quickcards-birthday.html'].includes(localPath);
     const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
     if (!local && !playbook) continue;
     for (const key of required) target.searchParams.set(key, safe(key));

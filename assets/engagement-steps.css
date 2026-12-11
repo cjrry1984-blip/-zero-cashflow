@@ -1,0 +1,26 @@
+/* A follow-up only after a visitor chooses to copy a free example. */
+.izzopac-after-sample {
+  margin: 14px 0 2px;
+  padding: 16px;
+  border: 1px solid #85b7b0;
+  border-left: 4px solid #26796f;
+  border-radius: 9px;
+  background: #eaf5f2;
+  color: #173d40;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+.izzopac-after-sample .izzopac-after-heading {font-weight: 750;margin: 0 0 5px}
+.izzopac-after-sample p {font:inherit;margin:0 0 8px;color:#294a50}
+.izzopac-after-sample a {
+  display: inline-flex; align-items:center;
+  min-height:44px;
+  padding: 9px 13px;
+  background:#1b5559;
+  color:white;
+  font:700 14px/1.3 system-ui,sans-serif;
+  text-decoration:none;
+  border-radius:7px;
+}
+.izzopac-after-sample a:hover{text-decoration:underline}
+.izzopac-after-sample a:focus-visible{outline:3px solid #f39d37;outline-offset:3px}
+@media(max-width:540px){.izzopac-after-sample{padding:13px}.izzopac-after-sample a{width:100%;justify-content:center;text-align:center}}
