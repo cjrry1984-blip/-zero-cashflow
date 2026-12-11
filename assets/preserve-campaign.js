@@ -1,0 +1,25 @@
+/* Preserve public campaign labels on selected, fixed IZZOPAC links. */
+(() => {
+  'use strict';
+  const incoming = new URLSearchParams(location.search);
+  const required = ['utm_source', 'utm_medium', 'utm_campaign'];
+  const safe = key => {
+    const values = incoming.getAll(key);
+    return values.length === 1 && /^[a-zA-Z0-9_-]{1,80}$/.test(values[0]) ? values[0] : null;
+  };
+  if (!required.every(key => safe(key))) return;
+  for (const link of document.querySelectorAll('a[data-preserve-campaign]')) {
+    const raw = link.getAttribute('href');
+    if (!raw) continue;
+    const target = new URL(raw, location.href);
+    const localPath = raw.split(/[?#]/, 1)[0];
+    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html'].includes(localPath);
+    const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
+    if (!local && !playbook) continue;
+    for (const key of required) target.searchParams.set(key, safe(key));
+    const content = safe('utm_content');
+    if (content) target.searchParams.set('utm_content', content);
+    else target.searchParams.delete('utm_content');
+    link.href = target.href;
+  }
+})();
