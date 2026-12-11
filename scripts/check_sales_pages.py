@@ -2,6 +2,7 @@
 """Static storefront regression checks. Uses Python stdlib only."""
 import json
 import re
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -92,6 +93,56 @@ def local_links(page, target):
                 yield link
 
 
+SITEMAP_BASE = "https://cjrry1984-blip.github.io/-zero-cashflow/"
+SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+REQUIRED_SITEMAP = {"updates.html", "website-review.html"}
+
+
+def check_sitemap():
+    try:
+        root = ET.parse(ROOT / "sitemap.xml").getroot()
+    except ET.ParseError as exc:
+        raise SystemExit(f"Invalid sitemap XML: {exc}") from exc
+    if root.tag != SITEMAP_NS + "urlset":
+        raise SystemExit("Sitemap must use the standard urlset namespace")
+
+    pages = set()
+    for entry in root:
+        locs = entry.findall(SITEMAP_NS + "loc")
+        if entry.tag != SITEMAP_NS + "url" or len(locs) != 1 or len(locs[0]):
+            raise SystemExit("Sitemap entry must contain exactly one loc")
+        url = (locs[0].text or "").strip()
+        if not url.startswith(SITEMAP_BASE) or "?" in url or "#" in url:
+            raise SystemExit(f"Non-canonical sitemap URL: {url}")
+        relative = url[len(SITEMAP_BASE):]
+        if relative and not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html", relative):
+            raise SystemExit(f"Invalid sitemap destination: {url}")
+        page = relative or "index.html"
+        if page in pages:
+            raise SystemExit(f"Duplicate sitemap destination: {url}")
+        pages.add(page)
+        if not (ROOT / page).is_file():
+            raise SystemExit(f"Missing sitemap destination: {page}")
+
+        tags = read_tags(page)
+        canonicals = [attrs.get("href") for tag, attrs in tags
+                      if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split()]
+        # The existing privacy page has no explicit canonical. All other
+        # listed pages must self-canonicalize; privacy must match if one is added.
+        if canonicals != [url] and not (page == "privacy.html" and not canonicals):
+            raise SystemExit(f"{page}: sitemap URL does not match canonical")
+        for tag, attrs in tags:
+            if tag == "meta" and (attrs.get("name") or "").lower() in ("robots", "googlebot", "bingbot"):
+                directives = set(re.split(r"[,;\s]+", (attrs.get("content") or "").lower()))
+                if directives & {"noindex", "none"}:
+                    raise SystemExit(f"{page}: non-indexable sitemap destination")
+
+    missing = REQUIRED_SITEMAP - pages
+    if missing:
+        raise SystemExit(f"Missing required sitemap destinations: {', '.join(sorted(missing))}")
+    return pages
+
+
 def main():
     landings = [f"quickcards-{name}.html" for name in OCCASIONS]
     checklist = "photography-website-checklist.html"
@@ -104,7 +155,7 @@ def main():
             raise SystemExit(f"Missing storefront file: {page}")
 
     config = load_checkout_config()
-    sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+    sitemap = check_sitemap()
     for page, key in REQUIRED.items():
         check_checkout_page(page, key, config)
         if not any(local_links("index.html", page)) or page not in sitemap:

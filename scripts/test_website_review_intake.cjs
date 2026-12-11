@@ -7,14 +7,17 @@ const review=fs.readFileSync('website-review.html','utf8');
 const privacy=fs.readFileSync('privacy.html','utf8');
 const code=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function submit(website,reference,focus=''){
-  let handler; const alerts=[]; const location={href:''};
-  const fields={website:{value:website},reference:{value:reference},focus:{value:focus},briefing:{addEventListener:(event,fn)=>{assert.equal(event,'submit');handler=fn}}};
-  vm.runInNewContext(code,{document:{getElementById:id=>fields[id]},location,alert:x=>alerts.push(x),URL,encodeURIComponent});
-  let prevented=false; handler({preventDefault:()=>{prevented=true}});
-  assert.equal(prevented,true);return {location:location.href,alerts};
+  let handler; const errors=[];const drafts=[];const button={disabled:true};
+  const field=value=>({value,addEventListener(){},setCustomValidity(message){if(message)errors.push(message)},reportValidity(){}});
+  const fields={website:field(website),reference:field(reference),focus:field(focus),briefing:{addEventListener:(event,fn)=>{assert.equal(event,'submit');handler=fn},querySelector:()=>button}};
+  const doc={getElementById:id=>fields[id],body:{appendChild(){}},createElement:tag=>{assert.equal(tag,'a');return {href:'',hidden:false,click(){drafts.push(this.href)},remove(){}}}};
+  vm.runInNewContext(code,{document:doc,URL,encodeURIComponent});
+  assert.equal(button.disabled,false);
+  let prevented=false;handler({preventDefault:()=>{prevented=true}});assert.equal(prevented,true);
+  return {drafts,errors};
 }
-test('order route points to existing intake and has direct fallback',()=>{assert.match(review,/After payment:<\/strong> <a href="contact\.html#briefing"/);assert.match(review,/If the form does not work,[\s\S]*?mailto:/);assert.match(html,/<form id="briefing">/);assert.match(html,/email app does not open/);assert.match(privacy,/order briefing form/);});
-test('synthetic email preserves special characters without sending',()=>{const r=submit('https://example.com/?a=1&b=2','SYNTH-123','caf\u00e9 & #?');assert.equal(r.alerts.length,0);const u=new URL(r.location);assert.equal(u.protocol,'mailto:');assert.match(u.searchParams.get('body'),/a=1&b=2/);assert.match(u.searchParams.get('body'),/caf\u00e9 & #\?/);assert.match(u.searchParams.get('body'),/SYNTH-123/);});
-test('required whitespace and newline reference rejected',()=>{for(const r of ['', '   ', 'SYNTH\nBcc: other@example.com']){const x=submit('https://example.com',r);assert.equal(x.location,'');assert.equal(x.alerts.length,1);}});
-test('unsupported schemes, credentials and malformed URLs rejected',()=>{for(const url of ['','not-a-url','ftp://example.com','javascript:alert(1)','https://user:pass@example.com']){const x=submit(url,'SYNTH-123');assert.equal(x.location,'');assert.equal(x.alerts.length,1);}});
-test('oversize fields rejected',()=>{for(const args of [['https://example.com','x'.repeat(121),''],['https://example.com/'+'a'.repeat(500),'SYNTH',''],['https://example.com','SYNTH','a'.repeat(1501)]])assert.equal(submit(...args).location,'');});
+test('order route, fallback, privacy and visitor tools retained',()=>{assert.match(review,/class="review-intake" href="contact\.html#briefing"/);assert.match(review,/email your briefing directly/);assert.match(review,/assets\/related-tools\.js/);assert.match(html,/<form id="briefing"[^>]*>/);assert.match(html,/id="briefing-fallback"/);assert.match(privacy,/id="website-review"/);assert.match(html,/<button type="submit" disabled>/);});
+test('synthetic email preserves special characters and CRLF without sending',()=>{const r=submit('https://example.com/?a=1&b=2','SYNTH-123','caf\u00e9 & #?\nnext');assert.equal(r.errors.length,0);assert.equal(r.drafts.length,1);const u=new URL(r.drafts[0]);assert.equal(u.protocol,'mailto:');assert.deepEqual([...u.searchParams.keys()],['subject','body']);assert.equal(u.searchParams.get('body'),'Public website URL: https://example.com/?a=1&b=2\r\nPayPal transaction reference: SYNTH-123\r\nFocus (optional): caf\u00e9 & #?\r\nnext');});
+test('required whitespace and newline reference rejected',()=>{for(const r of ['', '   ', 'SYNTH\nBcc: other@example.com']){const x=submit('https://example.com',r);assert.equal(x.drafts.length,0);assert.equal(x.errors.length,1);}});
+test('unsupported schemes, credentials and malformed URLs rejected',()=>{for(const url of ['','not-a-url','ftp://example.com','javascript:alert(1)','https://user:pass@example.com','https:example.com','https://example.com/a b']){const x=submit(url,'SYNTH-123');assert.equal(x.drafts.length,0);assert.equal(x.errors.length,1);}});
+test('oversize fields rejected',()=>{for(const args of [['https://example.com','x'.repeat(121),''],['https://example.com/'+'a'.repeat(500),'SYNTH',''],['https://example.com','SYNTH','a'.repeat(1501)]])assert.equal(submit(...args).drafts.length,0);});

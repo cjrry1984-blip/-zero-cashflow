@@ -14,3 +14,21 @@ h1{font-size:clamp(3.2rem,8vw,7rem);line-height:.98;letter-spacing:-.07em;margin
 
 .recipe-filters{grid-template-columns:2fr 1fr 1fr auto;align-items:center}.saved-toggle{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.85rem;white-space:nowrap}.recipe-card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:22px;display:flex;flex-direction:column}.recipe-top,.recipe-meta{display:flex;justify-content:space-between;align-items:center;gap:10px}.recipe-category,.recipe-meta{font: .7rem 'DM Mono',monospace;color:var(--accent);text-transform:uppercase}.recipe-card h3{font-size:1.25rem;margin:15px 0 6px}.recipe-card>p,.recipe-card details p{color:var(--muted);font-size:.9rem}.recipe-meta{justify-content:flex-start;margin:8px 0 14px;color:var(--muted)}.recipe-tools{display:flex;gap:7px;flex-wrap:wrap;margin:5px 0 15px}.recipe-tool{font-size:.72rem;border:1px solid var(--line);padding:4px 8px;border-radius:20px;color:var(--muted)}.save-recipe,.copy-recipe{background:transparent;color:var(--accent);border:1px solid var(--line);padding:7px 10px;border-radius:4px;cursor:pointer;font:inherit;font-size:.8rem}.recipe-card details{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}.recipe-card summary{cursor:pointer;color:var(--accent);font-weight:700}.recipe-card h4{margin:16px 0 4px}.recipe-steps{padding-left:22px}.recipe-steps li{padding:6px 0;color:var(--muted)}.recipe-steps label{cursor:pointer}.recipe-note{font-size:.8rem;color:var(--muted);margin-top:22px}.recipe-card input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:800px){.recipe-filters{grid-template-columns:1fr 1fr}}@media(max-width:560px){.recipe-filters{grid-template-columns:1fr}.saved-toggle{padding:8px 0}}
+
+/* Visitors can choose a useful free task without scrolling through the full directory. */
+.visitor-paths-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-top:24px}
+.visitor-paths-grid article{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:20px;display:flex;flex-direction:column;min-width:0}
+.visitor-paths-grid h3{font-size:1.2rem;line-height:1.3;margin:10px 0 5px}
+.visitor-paths-grid article>p:not(.eyebrow){font-size:.92rem;color:var(--muted);flex:1}
+.visitor-paths-grid a{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:var(--accent);border-radius:6px;color:#05223a;font-weight:800;text-decoration:none;padding:10px 12px}
+.visitor-paths-grid a:hover{text-decoration:underline}
+.visitor-paths-grid a:focus-visible{outline:3px solid #facc67;outline-offset:3px}
+@media(max-width:1030px){.visitor-paths-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+  .visitor-paths-grid{grid-template-columns:1fr}
+  .site-header{padding:10px 16px;gap:7px;align-items:stretch}
+  .site-header nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;max-width:100%;padding-bottom:4px;scrollbar-width:thin}
+  .site-header nav a{white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;padding:8px 11px}
+  .hero{padding:53px 20px 53px}
+  .hero h1{font-size:clamp(2.6rem,11vw,4.2rem)}
+}
