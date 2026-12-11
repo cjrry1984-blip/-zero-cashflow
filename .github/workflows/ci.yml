@@ -17,5 +17,6 @@ jobs:
       - run: python scripts/check_sales_pages.py
       - run: python scripts/check_chaos_button.py
       - run: node scripts/test_checkout_route.mjs
+      - run: node --test scripts/test_related_tools.cjs
       - run: node --test scripts/test_share_resource.cjs
       - run: python scripts/generate_weekly.py
