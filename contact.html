@@ -13,9 +13,9 @@
 <label for="website">Public website URL</label><input id="website" type="url" required maxlength="500" placeholder="https://example.com">
 <label for="reference">PayPal transaction reference</label><input id="reference" required maxlength="120" autocomplete="off">
 <label for="focus">What should we focus on? (optional)</label><textarea id="focus" maxlength="1500" placeholder="For example: mobile usability, enquiries, booking flow, checkout clarity. Do not include customer data or passwords."></textarea>
-<p class="small">This form opens your email app with the details you entered. Nothing is submitted to or stored by this website until you choose to send the email. Do not include passwords, payment-card details or personal data about your customers.</p>
+<p class="small">This form opens your email app with the details you entered. Nothing is submitted to or stored by this website. You must send the prepared email yourself in your email app. Do not include passwords, payment-card details or personal data about your customers.</p>
 <button type="submit">Open email to IZZOPAC support</button>
-</form></div>
+</form><p class="small">If the email app does not open, email <a href="mailto:izzopac-sales@inkboxmail.com?subject=Personal%20Website%20Review%20order%20briefing">IZZOPAC support directly</a> with your public website URL and order reference.</p><noscript><p>JavaScript is required to prepare the email automatically; use the direct email option above.</p></noscript></div>
 <p>For a purchase or download issue, include the product name and order reference, but never share payment-card details or passwords.</p>
 <p>For corrections to the independent AI tools directory, you can <a href="https://github.com/cjrry1984-blip/-zero-cashflow/issues" rel="noopener noreferrer">open a GitHub issue</a>. Do not post personal or sensitive order data in a public issue.</p>
 <p>Our products are digital downloads or online services, not physical shipments. Any refund or withdrawal request is assessed under applicable consumer law and the seller's published policy at checkout.</p>
@@ -26,6 +26,8 @@ document.getElementById('briefing').addEventListener('submit',function(e){
  const website=document.getElementById('website').value.trim();
  const reference=document.getElementById('reference').value.trim();
  const focus=document.getElementById('focus').value.trim();
+ if(!reference || reference.length>120 || /[\r\n]/.test(reference)){ alert('Please enter your PayPal transaction reference.'); return; }
+ if(website.length>500 || focus.length>1500){ alert('Please shorten your briefing details.'); return; }
  try { const u=new URL(website); if(!['http:','https:'].includes(u.protocol)||u.username||u.password) throw new Error(); }
  catch { alert('Please enter a valid public website URL.'); return; }
  const subject=encodeURIComponent('Personal Website Review — order briefing');
