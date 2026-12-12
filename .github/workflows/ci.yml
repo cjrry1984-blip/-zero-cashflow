@@ -22,4 +22,5 @@ jobs:
       - run: node --test scripts/test_share_resource.cjs
       - run: node --test scripts/test_website_review_intake.cjs
       - run: node --test scripts/test_audit_playbook.mjs
+      - run: node --test scripts/test_audit_measurement.mjs
       - run: python scripts/generate_weekly.py

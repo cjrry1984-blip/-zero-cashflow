@@ -352,7 +352,8 @@ def main():
         check_seasonal_landing(f"quickcards-{occasion}.html")
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
-    print(f"Sales pages checked: 3 guarded checkouts, {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
+    check_checkout_page("website-fix-checklist.html", "website_playbook", config)
+    print(f"Sales pages checked: 4 guarded checkouts, {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
 
 
 if __name__ == "__main__":
