@@ -10,7 +10,7 @@ const pages = [
   'website-auditor.html', 'website-fix-checklist.html', 'quickcards.html',
   'chaos-button.html', 'product.html', 'free-follow-up.html', 'website-review.html',
   ...['birthday', 'thank-you', 'congratulations', 'love', 'get-well',
-    'sorry', 'new-baby', 'thinking-of-you'].map(s => 'quickcards-' + s + '.html')
+    'sorry', 'new-baby', 'thinking-of-you', 'christmas', 'new-year'].map(s => 'quickcards-' + s + '.html')
 ];
 class FakeElement {
   constructor(tag) {

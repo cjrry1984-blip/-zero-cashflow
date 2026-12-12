@@ -7,7 +7,7 @@ const test = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(ROOT, 'assets/engagement-steps.js'), 'utf8');
 const preserve = fs.readFileSync(path.join(ROOT, 'assets/preserve-campaign.js'), 'utf8');
-const slugList=['birthday','thank-you','congratulations','love','get-well','sorry','new-baby','thinking-of-you'];
+const slugList=['birthday','thank-you','congratulations','love','get-well','sorry','new-baby','thinking-of-you','christmas','new-year'];
 
 class Node {
  constructor(tag='div') {this.tag=tag;this.children=[];this.handlers={};this.attributes={};this.textContent='';this.parentElement=null;this.href=null;}
@@ -119,3 +119,36 @@ test('campaign whitelist contains intended next-step targets only',()=>{
  assert.match(preserve,/target\.origin === 'https:\/\/payhip\.com'/);
  assert.match(preserve,/!target\.username && !target\.password/);
 });
+
+for (const slug of ['christmas', 'new-year']) {
+ test('seasonal '+slug+' copies exactly the visible free message and handles clipboard failure', async()=>{
+  const html=fs.readFileSync(path.join(ROOT,'quickcards-'+slug+'.html'),'utf8');
+  const samples=[...html.matchAll(/<article class="sample"><span>[^<]+<\/span><p>([^<]+)<\/p><button type="button" data-copy="([^"]+)">Copy this message<\/button><\/article>/g)];
+  assert.equal(samples.length,3);
+  assert.equal(new Set(samples.map(sample=>sample[1])).size,3);
+  const inline=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inline.length,1);
+  const original=fs.readFileSync(path.join(ROOT,'quickcards-thank-you.html'),'utf8');
+  assert.equal(inline[0][1],original.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  const buttons=samples.map(sample=>{
+   assert.equal(sample[1],sample[2]);
+   return {dataset:{copy:sample[2]},textContent:'Copy this message',
+    addEventListener(name,fn){assert.equal(name,'click');this.click=fn;}};
+  });
+  const copied=[];
+  let reject=false;
+  vm.runInNewContext(inline[0][1],{
+   document:{querySelectorAll(selector){assert.equal(selector,'[data-copy]');return buttons;}},
+   navigator:{clipboard:{async writeText(value){if(reject)throw Error('denied');copied.push(value);}}}
+  },{timeout:1000});
+  for (const button of buttons) {
+   await button.click();
+   assert.equal(button.textContent,'Copied');
+  }
+  assert.deepEqual(copied,samples.map(sample=>sample[1]));
+  reject=true;
+  await buttons[0].click();
+  assert.equal(buttons[0].textContent,'Select the text above to copy');
+  assert.equal(copied.length,3);
+ });
+}

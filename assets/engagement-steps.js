@@ -3,7 +3,7 @@
   'use strict';
   const page = location.pathname.split('/').pop();
   const isFollowUp = page === 'free-follow-up.html';
-  const isCardIdea = /^quickcards-(birthday|thank-you|congratulations|love|get-well|sorry|new-baby|thinking-of-you)\.html$/.test(page);
+  const isCardIdea = /^quickcards-(birthday|thank-you|congratulations|love|get-well|sorry|new-baby|thinking-of-you|christmas|new-year)\.html$/.test(page);
   if (!isFollowUp && !isCardIdea) return;
 
   // Campaign identifiers may contain only non-personal public labels.
