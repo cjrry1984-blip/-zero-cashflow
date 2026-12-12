@@ -27,6 +27,9 @@
 .review-example{border-left:4px solid #b7f36b;padding:15px 20px;margin-top:24px;background:var(--panel)}
 .review-buy{display:block;text-align:center;padding:15px 18px;border-radius:7px;background:#b7f36b;color:#111927;font-weight:850;text-decoration:none}
 .review-buy:hover{text-decoration:underline}
+.review-intake{box-sizing:border-box;max-width:100%;margin:6px 0;overflow-wrap:anywhere;display:block;text-align:center;padding:13px 15px;border:1px solid var(--accent);border-radius:7px;color:var(--accent);font-weight:800;text-decoration:none}
+.review-intake:hover,.review-intake:focus-visible{text-decoration:underline}
+.review-panel{min-width:0;overflow-wrap:anywhere}
 @media(max-width:760px){.review-grid,.review-steps{grid-template-columns:1fr}.review-hero{padding-top:45px}}
 </style></head>
 <body>
@@ -53,12 +56,12 @@
 <h2>How your review works</h2>
 <div class="review-steps">
 <article><strong>01</strong><h3>Purchase</h3><p>Pay €29 once using the existing secure PayPal payment link.</p></article>
-<article><strong>02</strong><h3>Send your URL</h3><p>Use the <a href="contact.html#briefing">order briefing form</a> to prepare an email with your public website URL and PayPal transaction reference. Never send passwords or customer data.</p></article>
-<article><strong>03</strong><h3>Receive the report</h3><p>The personalized report is delivered manually by email within two business days after receiving your public website URL and the necessary briefing. This is not an instant automated service.</p></article>
+<article><strong>02</strong><h3>Complete your briefing</h3><p>After payment, use the <a href="contact.html#briefing">order briefing form</a> to prepare an email with your public website URL, PayPal transaction reference and optional focus. Check the draft and send it yourself. Never send passwords or customer data.</p></article>
+<article><strong>03</strong><h3>Receive the report</h3><p>The personalized report is delivered manually by email within two business days after we receive your public website URL, PayPal transaction reference and necessary briefing by email. This is not an instant automated service.</p></article>
 </div>
 <h2>Scope and limitations</h2>
 <p class="review-note">This is a focused usability and purchase-path review, not penetration testing, a comprehensive accessibility or legal audit, a technical implementation service, or a guarantee of higher sales. We do not submit real orders or require backend access. If the request falls outside scope or cannot be fulfilled, contact support to arrange a refund. Applicable consumer rights remain unaffected.</p>
-<p class="review-note">Before placing an order, read our <a href="privacy.html">privacy notice</a>. Payment is handled by PayPal, which may request billing or shipping details. After payment, you can enter your public website URL and order reference in the briefing form. The form only opens your email app; nothing is sent to or stored by this site until you choose to send the email.</p>
+<p class="review-note">Before placing an order, read our <a href="privacy.html#website-review">website review privacy notice</a>. Payment is handled by PayPal, which may request billing or shipping details. The order briefing form only opens your email app with a prepared draft; this website does not submit or store the entered details. We use the email you choose to send to identify your order and fulfill the review.</p>
 </div>
 <aside class="review-panel">
 <p class="eyebrow">PERSONAL REVIEW · ONE-TIME</p>
@@ -66,8 +69,10 @@
 <div class="review-price">€29</div>
 <p class="review-note">One-off price; final total and any applicable tax details are shown by PayPal before payment.</p>
 <a class="review-buy" href="https://www.paypal.com/ncp/payment/PLB-XRTSN33FV2HN" target="_blank" rel="noopener noreferrer">Pay €29 securely with PayPal ↗</a>
-<p class="review-note">PayPal opens in a new tab. PayPal may ask for a shipping address even though this is an online service with email delivery and no physical shipment. Do not pay if you need an urgent deadline that has not been agreed.</p>
-<p><strong>After payment:</strong> <a href="contact.html#briefing">Open the order briefing form</a> to prepare an email with your URL and order reference.</p><p class="review-note">If the form does not work on your device, <a href="mailto:izzopac-sales@inkboxmail.com?subject=Website%20review%20%E2%80%93%20PayPal%20order">email IZZOPAC support directly</a>.</p>
+<p class="review-note">PayPal opens in a new tab. After paying, return to this page to complete your briefing. PayPal may ask for a shipping address even though this is an online service with email delivery and no physical shipment. Do not pay if you need an urgent deadline that has not been agreed.</p>
+<p><strong>Already paid?</strong> Complete your order briefing:</p>
+<a class="review-intake" href="contact.html#briefing">Open order briefing form</a>
+<p class="review-note">The form opens a draft in your email app; you must send it yourself. If the form or email app does not open, <a href="mailto:izzopac-sales@inkboxmail.com?subject=Personal%20Website%20Review%20%E2%80%94%20order%20briefing&amp;body=Public%20website%20URL%3A%20%0D%0APayPal%20transaction%20reference%3A%20%0D%0AFocus%20(optional)%3A%20">email your briefing directly</a> or use your own email service to contact the address below.</p>
 <p class="review-note">For delivery questions and refund requests: <a href="mailto:izzopac-sales@inkboxmail.com">izzopac-sales@inkboxmail.com</a>.</p>
 <hr>
 <p class="review-note"><strong>DIY option:</strong> Want to make improvements yourself? The <a href="website-auditor.html#website-fix-playbook">Website Fix Playbook</a> is a separate €9 digital download.</p>
