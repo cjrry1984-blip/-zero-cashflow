@@ -71,7 +71,8 @@
   const occasions = [
     ['birthday', 'Birthday'], ['thank-you', 'Thank you'], ['congratulations', 'Congratulations'],
     ['love', 'Love'], ['get-well', 'Get well'], ['sorry', 'Sorry'],
-    ['new-baby', 'New baby'], ['thinking-of-you', 'Thinking of you']
+    ['new-baby', 'New baby'], ['thinking-of-you', 'Thinking of you'],
+    ['christmas', 'Christmas'], ['new-year', 'New Year']
   ];
   const ownOccasion = occasions.findIndex(([slug]) => base === 'quickcards-' + slug + '.html');
   if (ownOccasion !== -1) {
