@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import worker,{digest} from '../worker.mjs';
+import worker,{digest,configuredProductKeys} from '../worker.mjs';
 function setup(){
  const db=new DatabaseSync(':memory:'); db.exec(readFileSync(new URL('../migrations/0001_sales.sql',import.meta.url),'utf8'));
- const env={PAYHIP_API_KEY:'fake-test-key',WEBHOOK_TOKEN:'fake-webhook-token',REPORT_TOKEN:'fake-report-token',ADMIN_TOKEN:'fake-admin-token',PRODUCT_KEY:'Q6StN',DB:{prepare(sql){let args=[];return {bind(...a){args=a;return this;},async run(){const r=db.prepare(sql).run(...args);return {meta:{changes:Number(r.changes)}};},async first(){return db.prepare(sql).get(...args)??null;},async all(){return {results:db.prepare(sql).all(...args)};}};}}};return {env,db};
+ const env={PAYHIP_API_KEY:'fake-test-key',WEBHOOK_TOKEN:'fake-webhook-token',REPORT_TOKEN:'fake-report-token',ADMIN_TOKEN:'fake-admin-token',PRODUCT_KEYS:'Q6StN,4YRqo,xCQTj,kh8iA',DB:{prepare(sql){let args=[];return {bind(...a){args=a;return this;},async run(){const r=db.prepare(sql).run(...args);return {meta:{changes:Number(r.changes)}};},async first(){return db.prepare(sql).get(...args)??null;},async all(){return {results:db.prepare(sql).all(...args)};}};}}};return {env,db};
 }
 const now=Math.floor(Date.now()/1000);
 async function payload(overrides={}){return {id:'synthetic-1',type:'paid',date:now-4*86400,price:1799,currency:'USD',email:'test@example.com',unconsented_from_emails:false,items:[{product_key:'Q6StN'}],signature:await digest('fake-test-key'),...overrides};}
@@ -65,4 +65,46 @@ test('private scheduled report is persisted once per day without customer data',
  assert.equal(rows.length,1);
  assert.ok(!rows[0].report_json.includes('test@example.com'));
  assert.equal(JSON.parse(rows[0].report_json).followups_due,1);
+});
+
+test('all four storefront keys match and mixed baskets are counted once',async()=>{
+ const {env,db}=setup();
+ const keys=configuredProductKeys(env);
+ const checkout=JSON.parse(readFileSync(new URL('../../data/checkout-links.json',import.meta.url),'utf8'));
+ const expected=['Q6StN',...Object.values(checkout).map(p=>new URL(p.url).pathname.split('/')[2])];
+ assert.deepEqual([...keys].sort(),[...expected].sort());
+ const date=Math.floor(now/86400)*86400-10;
+ for(const key of keys){
+  const result=await worker.fetch(post(await payload({id:'product-'+key,date,price:100,items:[{product_key:key}]})),env);
+  assert.equal((await result.json()).status,'recorded');
+ }
+ const basket=await payload({id:'mixed',date,price:999,items:[{product_key:keys[0]},{product_key:keys[1]},{product_key:keys[1]},{product_key:'untracked'}]});
+ assert.equal((await (await worker.fetch(post(basket),env)).json()).status,'recorded');
+ assert.equal((await (await worker.fetch(post(basket),env)).json()).status,'duplicate');
+ assert.equal((await (await worker.fetch(post(await payload({id:'outside',items:[{product_key:'untracked'}]})),env)).json()).status,'ignored');
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE type='paid'").get().n,5);
+ const partial={...basket,type:'refunded',date_refunded:date,amount_refunded:200};
+ assert.equal((await (await worker.fetch(post(partial),env)).json()).status,'recorded');
+ assert.equal((await (await worker.fetch(post(partial),env)).json()).status,'duplicate');
+ assert.equal((await (await worker.fetch(post({...partial,date_refunded:date+1,amount_refunded:100}),env)).json()).status,'recorded');
+ const report=await (await worker.fetch(admin('/report','fake-report-token'),env)).json();
+ assert.equal(report.totals.find(x=>x.type==='paid').amount_minor,1399);
+ assert.equal(report.totals.find(x=>x.type==='refunded').amount_minor,300);
+ assert.equal(report.totals.find(x=>x.type==='paid').events,5);
+ assert.ok(!JSON.stringify(report).includes('test@example.com'));
+ assert.ok(!JSON.stringify(report).includes('mixed'));
+ const queue=await (await worker.fetch(admin('/followups'),env)).json();
+ assert.ok(queue.items.every(item=>!item.draft.includes('Follow-Up Kit')));
+});
+
+test('configuration trims duplicates, supports legacy single key, and rejects malformed lists',async()=>{
+ assert.deepEqual(configuredProductKeys({PRODUCT_KEYS:' Q6StN, 4YRqo,Q6StN '}),['Q6StN','4YRqo']);
+ assert.deepEqual(configuredProductKeys({PRODUCT_KEY:'Q6StN'}),['Q6StN']);
+ for(const value of ['', 'Q6StN,,4YRqo', 'Q6StN,https://example.com']){
+  const {env}=setup();env.PRODUCT_KEYS=value;env.PRODUCT_KEY='Q6StN';
+  assert.equal((await worker.fetch(post(await payload()),env)).status,503);
+ }
+ const {env}=setup();delete env.PRODUCT_KEYS;env.PRODUCT_KEY='Q6StN';
+ assert.equal((await (await worker.fetch(post(await payload({items:[{product_key:'4YRqo'}]})),env)).json()).status,'ignored');
+ assert.equal((await (await worker.fetch(post(await payload()),env)).json()).status,'recorded');
 });

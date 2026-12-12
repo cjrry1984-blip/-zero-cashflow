@@ -129,3 +129,48 @@ for (const [label, getResponse] of scenarios) {
     assert.match(notice.textContent, /temporarily unavailable/i);
   });
 }
+
+// The Follow-Up Kit uses its own static checkout element instead of the JSON route.
+function simulateFollowUp(search = '') {
+  const button = {
+    href: 'https://payhip.com/b/Q6StN',
+    getAttribute(name) { return this[name] ?? null; }
+  };
+  const document = {
+    readyState: 'complete',
+    querySelector(selector) {
+      return selector === '[data-follow-up-checkout]' ? button : null;
+    },
+    querySelectorAll() { return []; }
+  };
+  const requests = [];
+  vm.runInNewContext(source, {
+    document, location: new URL('https://izzopac.test/product.html' + search),
+    URL, URLSearchParams,
+    fetch(...args) { requests.push(args); }
+  });
+  assert.deepEqual(requests, [], 'Follow-Up Kit must not fetch checkout configuration');
+  const target = new URL(button.href);
+  assert.equal(target.origin, 'https://payhip.com');
+  assert.equal(target.pathname, '/b/Q6StN');
+  return Object.fromEntries(target.searchParams);
+}
+
+test('Follow-Up Kit supplies default checkout labels', () => {
+  assert.deepEqual(simulateFollowUp(), {
+    utm_source: 'izzopac_followup', utm_medium: 'website',
+    utm_campaign: 'followup_kit'
+  });
+});
+
+test('Follow-Up Kit forwards safe labels but not unrelated incoming parameters', () => {
+  assert.deepEqual(simulateFollowUp('?utm_source=partner&utm_medium=email&utm_campaign=winter&utm_content=a&gclid=ignored&coupon=ignored'), {
+    utm_source: 'partner', utm_medium: 'email', utm_campaign: 'winter', utm_content: 'a'
+  });
+});
+
+test('Follow-Up Kit replaces invalid labels and omits an oversized content label', () => {
+  assert.deepEqual(simulateFollowUp('?utm_source=bad%40example.test&utm_medium=two+words&utm_campaign=safe&utm_content=' + 'x'.repeat(81)), {
+    utm_source: 'izzopac_followup', utm_medium: 'website', utm_campaign: 'safe'
+  });
+});

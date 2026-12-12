@@ -43,11 +43,15 @@ Run `python scripts/validate_data.py` to validate both the tool directory and re
 
 
 ## First digital product
-`product.html` is the sales page for the Solo Service Business Follow-Up Kit. The paid download bundle is prepared separately and must be uploaded to a payment platform with protected delivery. The website intentionally does not accept orders until a real checkout URL is configured and tested.
+`product.html` is the sales page for the Solo Service Business Follow-Up Kit. The paid download bundle is prepared separately and must be uploaded to a payment platform with protected delivery. The page now links to its Payhip product (Q6StN). A paid purchase and protected delivery for this product remain unverified.
 
 ## Izzopac Payhip sales automation
 
-The static storefront already links to https://payhip.com/b/Q6StN. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
+The static storefront links to four Payhip products. The receiver source now supports all four through PRODUCT_KEYS; the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
+
+## Optional product updates
+
+The [updates page](updates.html) links to the public IZZOPAC Payhip store, where the **Follow** button exposes a Payhip-hosted email field. On 30 November 2026, a disposable QA-only address was submitted once through the public Follow form and the UI replaced the Follow button with a green checkmark (accepted by the browser interface). The QA address and credentials are deliberately not stored in this repository. The test inbox had no message during checks, so automatic welcome mail is not confirmed. Verification inside Payhip's Followers dashboard, newsletter sending/delivery and self-service unsubscribe remain **open**. Payhip followers are not automatically added to another marketing list. The IZZOPAC static website does not collect subscriber emails or claim an automated newsletter is active. Payhip documents that Followers stay under its dashboard Followers tab until the operator separately exports or integrates them. Do not send a mailing to existing customers to perform a QA test. A dedicated sender-side test requires access to the Payhip marketing account or a connected mailing provider and a verified opt-out mechanism; ensure test followers can be removed afterward. Official reference: https://help.payhip.com/article/213-followers-and-subscribers .
 
 ## Storefront checkout status
 

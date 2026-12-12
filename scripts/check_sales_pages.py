@@ -2,6 +2,7 @@
 """Static storefront regression checks. Uses Python stdlib only."""
 import json
 import re
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -13,9 +14,11 @@ REQUIRED = {
     "website-auditor.html": "website_playbook",
     "chaos-button.html": "chaos_premium",
 }
+SEASONAL_OCCASIONS = ("christmas", "new-year")
 OCCASIONS = (
     "birthday", "thank-you", "congratulations", "love",
     "get-well", "sorry", "new-baby", "thinking-of-you",
+    *SEASONAL_OCCASIONS,
 )
 
 
@@ -92,11 +95,121 @@ def local_links(page, target):
                 yield link
 
 
+SITEMAP_BASE = "https://cjrry1984-blip.github.io/-zero-cashflow/"
+SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+REQUIRED_SITEMAP = {"updates.html", "website-review.html"}
+
+
+def check_sitemap():
+    try:
+        root = ET.parse(ROOT / "sitemap.xml").getroot()
+    except ET.ParseError as exc:
+        raise SystemExit(f"Invalid sitemap XML: {exc}") from exc
+    if root.tag != SITEMAP_NS + "urlset":
+        raise SystemExit("Sitemap must use the standard urlset namespace")
+
+    pages = set()
+    for entry in root:
+        locs = entry.findall(SITEMAP_NS + "loc")
+        if entry.tag != SITEMAP_NS + "url" or len(locs) != 1 or len(locs[0]):
+            raise SystemExit("Sitemap entry must contain exactly one loc")
+        url = (locs[0].text or "").strip()
+        if not url.startswith(SITEMAP_BASE) or "?" in url or "#" in url:
+            raise SystemExit(f"Non-canonical sitemap URL: {url}")
+        relative = url[len(SITEMAP_BASE):]
+        if relative and not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html", relative):
+            raise SystemExit(f"Invalid sitemap destination: {url}")
+        page = relative or "index.html"
+        if page in pages:
+            raise SystemExit(f"Duplicate sitemap destination: {url}")
+        pages.add(page)
+        if not (ROOT / page).is_file():
+            raise SystemExit(f"Missing sitemap destination: {page}")
+
+        tags = read_tags(page)
+        canonicals = [attrs.get("href") for tag, attrs in tags
+                      if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split()]
+        # The existing privacy page has no explicit canonical. All other
+        # listed pages must self-canonicalize; privacy must match if one is added.
+        if canonicals != [url] and not (page == "privacy.html" and not canonicals):
+            raise SystemExit(f"{page}: sitemap URL does not match canonical")
+        for tag, attrs in tags:
+            if tag == "meta" and (attrs.get("name") or "").lower() in ("robots", "googlebot", "bingbot"):
+                directives = set(re.split(r"[,;\s]+", (attrs.get("content") or "").lower()))
+                if directives & {"noindex", "none"}:
+                    raise SystemExit(f"{page}: non-indexable sitemap destination")
+
+    missing = REQUIRED_SITEMAP - pages
+    if missing:
+        raise SystemExit(f"Missing required sitemap destinations: {', '.join(sorted(missing))}")
+    return pages
+
+
+def check_seasonal_landing(page):
+    tags = read_tags(page)
+    url = SITEMAP_BASE + page
+    image_path = "assets/campaign/quickcards-lastminute.jpg"
+
+    def meta(attribute, key):
+        values = [attrs.get("content") for tag, attrs in tags
+                  if tag == "meta" and attrs.get(attribute) == key]
+        if len(values) != 1 or not values[0]:
+            raise SystemExit(f"{page}: missing or duplicate metadata: {key}")
+        return values[0]
+
+    title = meta("property", "og:title")
+    description = meta("name", "description")
+    expected = {
+        ("property", "og:description"): description,
+        ("property", "og:url"): url,
+        ("property", "og:type"): "website",
+        ("property", "og:site_name"): "QuickCards",
+        ("property", "og:image"): SITEMAP_BASE + image_path,
+        ("property", "og:image:type"): "image/jpeg",
+        ("property", "og:image:width"): "1080",
+        ("property", "og:image:height"): "1350",
+        ("name", "twitter:card"): "summary_large_image",
+        ("name", "twitter:title"): title,
+        ("name", "twitter:description"): description,
+        ("name", "twitter:image"): SITEMAP_BASE + image_path,
+    }
+    for (attribute, key), value in expected.items():
+        if meta(attribute, key) != value:
+            raise SystemExit(f"{page}: inconsistent share metadata: {key}")
+    content = (ROOT / page).read_text(encoding="utf-8")
+    if f"<title>{title}</title>" not in content or not (ROOT / image_path).is_file():
+        raise SystemExit(f"{page}: inconsistent title or missing share image")
+    if not (ROOT / image_path).read_bytes().startswith(b"\xff\xd8\xff"):
+        raise SystemExit(f"{page}: share image must be a JPEG")
+    if not any(tag == "html" and attrs.get("lang") == "en" for tag, attrs in tags):
+        raise SystemExit(f"{page}: expected English language")
+    copies = [attrs.get("data-copy") for tag, attrs in tags
+              if tag == "button" and attrs.get("type") == "button" and "data-copy" in attrs]
+    if len(copies) != 3 or len(set(copies)) != 3 or not all(copies):
+        raise SystemExit(f"{page}: expected three distinct free copyable messages")
+    scripts = [attrs.get("src") for tag, attrs in tags if tag == "script"]
+    if scripts != [None, "assets/preserve-campaign.js", "assets/related-tools.js",
+                   "assets/engagement-steps.js"]:
+        raise SystemExit(f"{page}: unexpected script or tracking integration")
+    for tag, attrs in tags:
+        if "data-product-checkout" in attrs or "data-pending-checkout" in attrs:
+            raise SystemExit(f"{page}: checkout must stay on the guarded product page")
+        if tag in ("iframe", "form", "img"):
+            raise SystemExit(f"{page}: unexpected embed or form")
+        if tag == "a":
+            target = urlsplit(attrs.get("href") or "")
+            if target.scheme or target.netloc or not (ROOT / target.path).is_file():
+                raise SystemExit(f"{page}: unexpected or missing link: {target.geturl()}")
+    for occasion in SEASONAL_OCCASIONS:
+        if not any(local_links(page, f"quickcards-{occasion}.html")):
+            raise SystemExit(f"{page}: missing seasonal navigation")
+
+
 def main():
     landings = [f"quickcards-{name}.html" for name in OCCASIONS]
     checklist = "photography-website-checklist.html"
     files = [
-        "index.html", "sitemap.xml", "privacy.html", "contact.html",
+        "index.html", "sitemap.xml", "privacy.html", "contact.html", "updates.html",
         ACTIVATION_SCRIPT, "data/checkout-links.json", checklist, *REQUIRED, *landings,
     ]
     for page in files:
@@ -104,7 +217,7 @@ def main():
             raise SystemExit(f"Missing storefront file: {page}")
 
     config = load_checkout_config()
-    sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+    sitemap = check_sitemap()
     for page, key in REQUIRED.items():
         check_checkout_page(page, key, config)
         if not any(local_links("index.html", page)) or page not in sitemap:
@@ -119,7 +232,93 @@ def main():
     if not any(parse_qs(link.query).get("utm_campaign") == campaign
                for link in local_links(checklist, "website-auditor.html")):
         raise SystemExit("Photography checklist no longer links to the auditor with its campaign tag")
-    print("Sales pages checked: 3 guarded checkouts, 8 search landings, sitemap and photographer funnel.")
+    follow = [(tag, attrs) for tag, attrs in read_tags("updates.html")
+              if tag == "a" and attrs.get("href") == "https://payhip.com/Izzopac"]
+    if len(follow) != 1:
+        raise SystemExit("Updates page must link once to the verified Payhip Follow entry")
+    updates = (ROOT / "updates.html").read_text(encoding="utf-8")
+    updates_tags = read_tags("updates.html")
+    previews = [attrs for tag, attrs in updates_tags
+                if tag == "meta" and attrs.get("property") == "og:title"]
+    if len(previews) != 1 or "IZZOPAC" not in previews[0].get("content", ""):
+        raise SystemExit("Updates page needs one descriptive Open Graph title")
+    if "not a confirmed automated email newsletter" not in updates:
+        raise SystemExit("Updates page must not imply unverified newsletter delivery")
+    if "do not need to sign up or buy anything" not in updates:
+        raise SystemExit("Updates page must keep free tools independent of Follow")
+    removal = [attrs.get("href", "") for tag, attrs in updates_tags if tag == "a"
+               and attrs.get("href", "").startswith("mailto:")]
+    if len(removal) != 1 or "Payhip%20Follow%20removal%20request" not in removal[0]:
+        raise SystemExit("Updates page must retain the follower removal contact")
+    if not any(local_links("updates.html", "privacy.html")):
+        raise SystemExit("Updates page must link to its privacy disclosure")
+    free_cards = list(local_links("updates.html", "quickcards-birthday.html"))
+    expected_cards = {
+        "utm_source": ["updates"],
+        "utm_medium": ["website"],
+        "utm_campaign": ["free_card_ideas"],
+    }
+    if len(free_cards) != 1 or parse_qs(free_cards[0].query) != expected_cards:
+        raise SystemExit("Updates page must link to the free birthday ideas with safe campaign tags")
+    if not (ROOT / "quickcards-birthday.html").is_file():
+        raise SystemExit("Missing destination for free birthday ideas")
+    shares = [attrs for tag, attrs in updates_tags
+              if tag == "button" and "data-share-resource" in attrs]
+    if len(shares) != 1 or shares[0]["data-share-resource"] != "optional_updates":
+        raise SystemExit("Updates page needs one safe share button")
+    scripts = [attrs.get("src") for tag, attrs in updates_tags if tag == "script"]
+    if scripts.count("assets/share-resource.js") != 1:
+        raise SystemExit("Updates page needs the existing privacy-friendly share handler")
+    privacy = (ROOT / "privacy.html").read_text(encoding="utf-8")
+    if "Payhip-hosted email form" not in privacy:
+        raise SystemExit("Privacy page must describe the Payhip-hosted Follow form")
+    for page, source in (
+        ("chaos-button.html", "chaos_free"),
+        ("website-auditor.html", "website_auditor"),
+        ("quickcards.html", "quickcards"),
+        ("free-follow-up.html", "free_follow_up"),
+    ):
+        update_links = list(local_links(page, "updates.html"))
+        expected = {
+            "utm_source": [source],
+            "utm_medium": ["website"],
+            "utm_campaign": ["optional_updates"],
+        }
+        if len(update_links) != 1 or parse_qs(update_links[0].query) != expected:
+            raise SystemExit(f"{page}: missing or incorrect optional updates campaign link")
+    for page, campaign in (
+        ("website-auditor.html", "free_website_audit"),
+        ("free-follow-up.html", "free_follow_up_templates"),
+    ):
+        tags = read_tags(page)
+        shares = [attrs for tag, attrs in tags
+                  if tag == "button" and "data-share-resource" in attrs]
+        if len(shares) != 1 or shares[0]["data-share-resource"] != campaign:
+            raise SystemExit(f"{page}: missing or invalid free resource share button")
+        scripts = [attrs.get("src") for tag, attrs in tags if tag == "script"]
+        if scripts.count("assets/share-resource.js") != 1:
+            raise SystemExit(f"{page}: missing shared privacy-friendly share handler")
+    for occasion in OCCASIONS:
+        landing = f"quickcards-{occasion}.html"
+        content = (ROOT / landing).read_text(encoding="utf-8")
+        if "The download is being prepared for sale" in content:
+            raise SystemExit(f"{landing}: obsolete unlaunched-product copy")
+        links = list(local_links(landing, "quickcards.html"))
+        campaign_links = [link for link in links if link.query]
+        expected = {
+            "utm_source": ["free_card_ideas"],
+            "utm_medium": ["website"],
+            "utm_campaign": ["quickcards_studio"],
+        }
+        if len(campaign_links) != 1 or parse_qs(campaign_links[0].query) != expected:
+            raise SystemExit(f"{landing}: product discovery link missing safe tags")
+        if "message examples above stay free" not in content:
+            raise SystemExit(f"{landing}: must preserve free message examples")
+    for occasion in SEASONAL_OCCASIONS:
+        check_seasonal_landing(f"quickcards-{occasion}.html")
+    if not (ROOT / "assets/share-resource.js").is_file():
+        raise SystemExit("Missing privacy-friendly share script")
+    print(f"Sales pages checked: 3 guarded checkouts, {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
 
 
 if __name__ == "__main__":
