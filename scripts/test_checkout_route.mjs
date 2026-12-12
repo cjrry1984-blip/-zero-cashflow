@@ -15,6 +15,7 @@ const playbook = config[playbookKey];
 async function simulate({
   key = playbookKey,
   search = '',
+  page = 'website-auditor.html',
   getResponse = async () => ({ok: true, json: async () => config})
 } = {}) {
   const button = {
@@ -38,7 +39,7 @@ async function simulate({
     requests.push({url, cache});
     return getResponse();
   };
-  const location = new URL('https://izzopac.test/website-auditor.html' + search);
+  const location = new URL('https://izzopac.test/' + page + search);
   vm.runInNewContext(source, {document, location, URL, URLSearchParams, fetch}, {
     filename: 'activate-checkout.js'
   });
@@ -173,4 +174,15 @@ test('Follow-Up Kit replaces invalid labels and omits an oversized content label
   assert.deepEqual(simulateFollowUp('?utm_source=bad%40example.test&utm_medium=two+words&utm_campaign=safe&utm_content=' + 'x'.repeat(81)), {
     utm_source: 'izzopac_followup', utm_medium: 'website', utm_campaign: 'safe'
   });
+});
+
+test('checklist uses guarded route and preserves its own default attribution', async () => {
+  assertOpenCheckout(await simulate({page:'website-fix-checklist.html'}), playbookKey, {
+    utm_source:'free_checklist',utm_medium:'website',utm_campaign:'checklist_to_playbook'
+  });
+  assertOpenCheckout(await simulate({page:'website-fix-checklist.html',search:'?utm_source=facebook&utm_medium=social&utm_campaign=photographer_booking_flow&utm_content=a'}),playbookKey,{
+    utm_source:'facebook',utm_medium:'social',utm_campaign:'photographer_booking_flow',utm_content:'a'
+  });
+  const result = await simulate({page:'website-fix-checklist.html',getResponse:async()=>{throw Error('offline')}});
+  assert.equal(result.button.hidden,true);assert.equal(result.notice.hidden,false);
 });

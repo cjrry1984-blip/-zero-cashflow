@@ -62,8 +62,8 @@ test('new results clear stale guidance; API failure leaves only fallback',async(
   assert.equal(h.el('result').hidden,true);
   assert.equal(h.el('error').hidden,false);
 });
-test('keeps the verified Payhip guard, free checklist, print control, and no new network integrations',()=>{
-  assert.match(html,/<a href="#website-fix-playbook">See the Website Fix Playbook \(€9\)<\/a>/);
+test('keeps the verified Payhip guard, free checklist, print control, and one Google request in audit logic',()=>{
+  assert.match(html,/<a href="#website-fix-playbook" data-audit-event="recommendation-click">See the Website Fix Playbook \(€9\)<\/a>/);
   assert.match(html,/data-product-checkout="website_playbook" hidden[^>]*href="https:\/\/payhip\.com\/b\/xCQTj"/);
   assert.equal([...html.matchAll(/data-product-checkout="website_playbook"/g)].length,1);
   assert.match(html,/Open the free checklist/);
