@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 ACTIVATION_SCRIPT = "assets/activate-checkout.js"
@@ -145,6 +145,39 @@ def check_sitemap():
     return pages
 
 
+def check_crawl_discovery(pages):
+    """Every sitemap page must be reachable through real, followable HTML links."""
+    def destinations(page):
+        source = SITEMAP_BASE + ("" if page == "index.html" else page)
+        for tag, attrs in read_tags(page):
+            if (tag != "a" or not attrs.get("href")
+                    or "nofollow" in (attrs.get("rel") or "").lower().split()):
+                continue
+            link = urlsplit(urljoin(source, attrs["href"]))
+            if link.scheme != "https" or link.netloc != urlsplit(SITEMAP_BASE).netloc:
+                continue
+            prefix = urlsplit(SITEMAP_BASE).path
+            if not link.path.startswith(prefix):
+                continue
+            path = link.path[len(prefix):] or "index.html"
+            if path in pages:
+                yield path
+
+    reached = {"index.html"}
+    pending = ["index.html"]
+    while pending:
+        for target in destinations(pending.pop()):
+            if target not in reached:
+                reached.add(target)
+                pending.append(target)
+    if reached != pages:
+        raise SystemExit(f"Sitemap pages unreachable from homepage: {', '.join(sorted(pages - reached))}")
+    priority = {"start.html", "quickcards-christmas.html", "quickcards-new-year.html"}
+    if not priority <= set(destinations("index.html")):
+        raise SystemExit("Homepage must directly link the starter guide and seasonal messages")
+    print(f"Crawl discovery checked: {len(reached)} sitemap pages reachable from homepage")
+
+
 def check_seasonal_landing(page):
     tags = read_tags(page)
     url = SITEMAP_BASE + page
@@ -218,6 +251,7 @@ def main():
 
     config = load_checkout_config()
     sitemap = check_sitemap()
+    check_crawl_discovery(sitemap)
     for page, key in REQUIRED.items():
         check_checkout_page(page, key, config)
         if not any(local_links("index.html", page)) or page not in sitemap:
