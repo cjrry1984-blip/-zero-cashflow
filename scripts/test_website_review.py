@@ -152,7 +152,9 @@ class ReviewIntakeTests(unittest.TestCase):
         self.open_form(page)
         submit = page.locator('#briefing button')
         for url in ('', 'not-a-url', 'ftp://example.com', 'https://user:pass@example.com',
-                    'https:example.com', 'https://example.com/a b'):
+                    'https:example.com', 'https://example.com/a b', 'http://localhost:8000',
+                    'http://127.0.0.1', 'http://2130706433', 'http://[::1]',
+                    'https://foo.local', 'https://foo.internal.', 'https://example.com:8443'):
             with self.subTest(url=url):
                 self.fill_form(page, website=url)
                 submit.click()
