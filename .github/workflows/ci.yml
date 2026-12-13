@@ -14,6 +14,10 @@ jobs:
         with:
           python-version: "3.x"
       - run: python scripts/validate_data.py
+      - name: Validate data with optimized Python
+        run: python -O scripts/validate_data.py
+      - name: Validator regressions (normal and optimized Python)
+        run: python -m unittest discover -s tests -p test_validate_data.py -v
       - run: python scripts/check_sales_pages.py
       - run: python scripts/check_chaos_button.py
       - run: node scripts/test_checkout_route.mjs
