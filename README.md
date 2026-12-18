@@ -67,6 +67,17 @@ The [QuickCards](quickcards.html), [Website Auditor](website-auditor.html) and [
 
 On these product pages, [the checkout script](assets/activate-checkout.js) reveals each initially hidden button only after it loads a verified entry with a valid HTTPS Payhip product URL. Pending products use an empty URL. A missing, invalid or unavailable configuration keeps the button hidden and shows an availability notice.
 
+### Seasonal QuickCards campaign labels
+
+| Entry page | Default `utm_campaign` |
+| --- | --- |
+| `quickcards-christmas.html` | `quickcards_christmas` |
+| `quickcards-new-year.html` | `quickcards_new_year` |
+
+Both defaults use `utm_source=free_card_ideas` and `utm_medium=website`. A complete, valid incoming campaign takes precedence, including an incoming `quickcards_studio` label. The three required labels must each occur once and contain 1–80 letters, digits, underscores or hyphens; optional `utm_content` is validated separately. Incomplete, invalid or duplicated required labels fall back to the entry page's defaults as a group.
+
+The seasonal header, product CTA, Christmas/New Year navigation, recommendations and after-copy link keep this attribution through the QuickCards product page and its guarded checkout. Seasonal return links on the product page also retain valid incoming labels. The campaign identifies the original entry, so Christmas → New Year keeps the Christmas campaign. Labels travel in URLs only; there are no added cookies, storage or tracking requests. Other free card pages retain their existing defaults.
+
 For a new or changed route, confirm the protected ZIP, seller disclosures and VAT settings before release. Record coupon delivery and paid-payment verification separately. See Payhip's guides on [digital products](https://help.payhip.com/article/59-adding-a-digital-product) and [digital EU VAT](https://help.payhip.com/article/127-digital-eu-vat), and the Belgian guidance on [distance-selling information](https://economie.fgov.be/nl/themas/verkoop/vormen-van-verkoop/verkoop-op-afstand/verkoop-op-afstand-informatie).
 
 Run the same local checks as [the storefront CI workflow](.github/workflows/ci.yml).
@@ -76,5 +87,6 @@ python scripts/validate_data.py
 python scripts/check_sales_pages.py
 python scripts/check_chaos_button.py
 node scripts/test_checkout_route.mjs
+node --test scripts/test_seasonal_campaign.mjs
 python scripts/generate_weekly.py
 ```
