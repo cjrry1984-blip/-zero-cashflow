@@ -14,7 +14,8 @@ REQUIRED = {
     "website-auditor.html": "website_playbook",
     "chaos-button.html": "chaos_premium",
 }
-SEASONAL_OCCASIONS = ("christmas", "new-year")
+SEASONAL_CAMPAIGNS = {"christmas": "quickcards_christmas", "new-year": "quickcards_new_year"}
+SEASONAL_OCCASIONS = tuple(SEASONAL_CAMPAIGNS)
 OCCASIONS = (
     "birthday", "thank-you", "congratulations", "love",
     "get-well", "sorry", "new-baby", "thinking-of-you",
@@ -234,8 +235,14 @@ def check_seasonal_landing(page):
             if target.scheme or target.netloc or not (ROOT / target.path).is_file():
                 raise SystemExit(f"{page}: unexpected or missing link: {target.geturl()}")
     for occasion in SEASONAL_OCCASIONS:
-        if not any(local_links(page, f"quickcards-{occasion}.html")):
-            raise SystemExit(f"{page}: missing seasonal navigation")
+        links = [attrs for tag, attrs in tags if tag == "a"
+                 and urlsplit(attrs.get("href") or "").path == f"quickcards-{occasion}.html"]
+        campaign = SEASONAL_CAMPAIGNS[page.removeprefix("quickcards-").removesuffix(".html")]
+        expected = {"utm_source": ["free_card_ideas"], "utm_medium": ["website"],
+                    "utm_campaign": [campaign]}
+        if (len(links) != 1 or "data-preserve-campaign" not in links[0]
+                or parse_qs(urlsplit(links[0]["href"]).query) != expected):
+            raise SystemExit(f"{page}: seasonal navigation must preserve the entry campaign")
 
 
 def main():
@@ -342,9 +349,11 @@ def main():
         expected = {
             "utm_source": ["free_card_ideas"],
             "utm_medium": ["website"],
-            "utm_campaign": ["quickcards_studio"],
+            "utm_campaign": [SEASONAL_CAMPAIGNS.get(occasion, "quickcards_studio")],
         }
-        if len(campaign_links) != 1 or parse_qs(campaign_links[0].query) != expected:
+        expected_count = 2 if occasion in SEASONAL_CAMPAIGNS else 1
+        if (len(campaign_links) != expected_count
+                or any(parse_qs(link.query) != expected for link in campaign_links)):
             raise SystemExit(f"{landing}: product discovery link missing safe tags")
         if "message examples above stay free" not in content:
             raise SystemExit(f"{landing}: must preserve free message examples")

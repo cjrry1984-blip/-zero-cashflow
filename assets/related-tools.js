@@ -99,12 +99,22 @@
     return values.length === 1 && /^[A-Za-z0-9_-]{1,80}$/.test(values[0]) ? values[0] : null;
   };
   const hasAttribution = keys.slice(0, 3).every(key => safe(key));
+  const seasonalCampaign = {
+    'quickcards-christmas.html': 'quickcards_christmas',
+    'quickcards-new-year.html': 'quickcards_new_year'
+  }[base];
   const destination = relative => {
     const url = new URL(relative, location.href);
     if (url.origin !== location.origin) return null;
-    if (hasAttribution) for (const key of keys) {
-      const value = safe(key);
-      if (value) url.searchParams.set(key, value);
+    if (hasAttribution) {
+      for (const key of keys) {
+        const value = safe(key);
+        if (value) url.searchParams.set(key, value);
+      }
+    } else if (seasonalCampaign) {
+      url.searchParams.set('utm_source', 'free_card_ideas');
+      url.searchParams.set('utm_medium', 'website');
+      url.searchParams.set('utm_campaign', seasonalCampaign);
     }
     return url.href;
   };

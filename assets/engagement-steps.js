@@ -5,6 +5,10 @@
   const isFollowUp = page === 'free-follow-up.html';
   const isCardIdea = /^quickcards-(birthday|thank-you|congratulations|love|get-well|sorry|new-baby|thinking-of-you|christmas|new-year)\.html$/.test(page);
   if (!isFollowUp && !isCardIdea) return;
+  const seasonalCampaign = {
+    'quickcards-christmas.html': 'quickcards_christmas',
+    'quickcards-new-year.html': 'quickcards_new_year'
+  }[page];
 
   // Campaign identifiers may contain only non-personal public labels.
   const inbound = new URLSearchParams(location.search);
@@ -24,7 +28,7 @@
   } else {
     url.searchParams.set('utm_source', isFollowUp ? 'free_follow_up' : 'free_card_ideas');
     url.searchParams.set('utm_medium', 'website');
-    url.searchParams.set('utm_campaign', isFollowUp ? 'followup_kit' : 'quickcards_studio');
+    url.searchParams.set('utm_campaign', isFollowUp ? 'followup_kit' : (seasonalCampaign || 'quickcards_studio'));
   }
 
   for (const button of document.querySelectorAll('button[data-copy]')) {
