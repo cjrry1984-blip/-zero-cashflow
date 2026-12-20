@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Quote Follow-Up Email & Text Generator | IZZOPAC</title>
+<meta name="description" content="Write a polite follow-up after sending a quote. Copy an email or short text in English, Spanish, French or Dutch. Free, no signup.">
+<link rel="canonical" href="https://cjrry1984-blip.github.io/-zero-cashflow/quote-follow-up.html">
+<meta property="og:title" content="Still waiting on a quote? Write the next message.">
+<meta property="og:description" content="Free follow-up email and text generator for service businesses. Four languages, no signup.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://cjrry1984-blip.github.io/-zero-cashflow/quote-follow-up.html">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e32;background:#f7f6f0;font:16px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:1080px;padding:0 5%;margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-block:22px;border-bottom:1px solid #c9d2cd}a{color:#006452;text-underline-offset:4px}header b,.tag{font-size:.77rem;letter-spacing:.13em;font-weight:800}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.04;margin:0}h1{font-size:clamp(2.4rem,5vw,4.2rem);letter-spacing:-.04em;margin-top:34px}h2{font-size:1.8rem}
+p{margin:.65em 0 1.25em}.grid{display:grid;grid-template-columns: minmax(0, .9fr) minmax(0,1.15fr);gap:18px}
+section,aside{padding:clamp(18px,3vw,30px);border-radius:18px;border:1px solid #ccd7d2;background:white}
+label{display:block;font-weight:650;font-size:.92rem;margin:14px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #8a9e99;border-radius:9px;padding:10px;color:inherit;background:white}
+select,input,textarea{width:100%;min-width:0}textarea{resize:vertical;min-height:242px;line-height:1.55;border:none;padding:17px}
+button{cursor:pointer;font-weight:650}button:hover,a:hover{text-decoration:underline}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e69420;outline-offset:3px}
+#copy{background:#d8fd83;border:0;padding:12px 20px}.preview{background:#103d39;color:white}.preview textarea,.preview button{color:#123533}
+.tag{color:#196652}.preview .tag{color:#d8fd83}small{display:block;font-size:.86rem;margin:12px 0}.preview small{color:#e1f3ea}
+aside{background:#e3efdf;margin:22px 0}aside a{font-weight:750}footer{padding-block:25px;font-size:.87rem}
+@media(max-width:740px){.grid{grid-template-columns:1fr}h1{margin-top:22px}header{font-size:.87rem}textarea{min-height:295px}}
+</style></head>
+<body><header><b>IZZOPAC SOLUTIONS</b><a href="free-follow-up.html">More free templates</a></header>
+<main><h1>Sent a quote. Now what?</h1>
+<p>Write a follow-up that gives your client one easy question to answer. Free for any number of quotes.</p>
+<div class="grid">
+<section><div class="row"><span class="tag">01 &nbsp; YOUR QUOTE</span><button id="reset" type="button">Reset</button></div>
+<label for="lang">Message language</label><select id="lang"><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="nl">Nederlands</option></select>
+<label for="stage">Where did the conversation stop?</label>
+<select id="stage"><option>Quote sent, no reply</option><option>Client is comparing options</option><option>Client asked to reconnect later</option><option>Last message, close the loop</option></select>
+<label for="format">Format</label><select id="format"><option>Email with subject</option><option>Short text</option></select>
+<label for="job">Project in the chosen language (optional)</label><input id="job" maxlength="80" autocomplete="off" placeholder="e.g. Studio portraits">
+<small>Use a project label. Leave out personal details. Your text stays in this tab.</small></section>
+<section class="preview"><span class="tag">02 &nbsp; YOUR DRAFT</span>
+<label for="draft">Edit before copying</label>
+<textarea id="draft" spellcheck="false">Hi, did you receive my quote? I can resend it if useful.</textarea>
+<small>Changing an option replaces your edits. Nothing is sent automatically.</small>
+<div class="row"><button id="copy" type="button">Copy message</button><span role="status" id="status"></span></div></section>
+</div>
+<noscript><p>Enable JavaScript to customise your draft or use the free templates above.</p></noscript>
+<aside><h2>Which quote needs a reply tomorrow?</h2>
+<p>Keep the project, last contact and next action together. For example, “Studio portraits · quote sent Monday · check print options on Thursday”.</p>
+<p>The English Follow-Up Kit includes an Excel tracker, editable messages, eight optional AI prompts and a daily routine. One-time purchase. Taxes shown at checkout.</p>
+<a id="kit" href="product.html?utm_source=quote_tool&amp;utm_medium=website&amp;utm_campaign=quote30">See the €17.99 kit and examples →</a></aside>
+<h2>How to follow up after an estimate</h2>
+<p>Use the date you agreed with your client. If a photographer quoted both digital files and printed albums, a useful question is “Would it help to see the digital-only price separately?” Ask only about options you can offer. Respect a decline or a request to stop.</p>
+<p>For a final note, remove the question. Try “I’ll close this enquiry for now. If the project comes back, you’re welcome to get in touch.” Then close the reminder in your calendar.</p>
+</main><footer><a href="index.html">IZZOPAC</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></footer>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const words={
+en:['Your quote','Hi,','Best,','[Your name]','Studio portraits',
+['I wanted to check that my quote reached you. Would you like me to resend it?','Did you get my quote? I can resend it if needed.'],
+['If you’re comparing quotes, I can separate the essentials from the optional items. Would a breakdown help?','Would it help if I listed the extras separately?'],
+['You asked me to check back around now. Is this a good time to revisit the quote?','As agreed, I’m checking back. Is now a good time to revisit the quote?'],
+['I’ll close this enquiry for now. If you want to pick it up again, you’re welcome to reply here. No reply needed today.','I’ll close this enquiry for now. Feel free to get back in touch if things change.']],
+es:['Tu presupuesto','Hola,','Un saludo,','[Tu nombre]','Retratos en estudio',
+['Quería confirmar que recibiste el presupuesto. ¿Te gustaría que te lo enviara de nuevo?','¿Te llegó el presupuesto? Puedo reenviártelo.'],
+['Si estás comparando presupuestos, puedo separar lo imprescindible de los extras. ¿Te ayudaría ese desglose?','¿Te serviría ver los extras por separado?'],
+['Me pediste que te escribiera por estas fechas. ¿Te viene bien retomar el presupuesto ahora?','Como acordamos, vuelvo a escribirte. ¿Revisamos el presupuesto?'],
+['Dejo la consulta cerrada por ahora. Si quieres retomar el proyecto, puedes responder a este correo. No hace falta que contestes hoy.','Cierro la consulta por ahora. Si cambia algo, puedes volver a escribirme.']],
+fr:['Votre devis','Bonjour,','Bien cordialement,','[Votre nom]','Portraits en studio',
+['Je voulais vérifier que vous aviez bien reçu mon devis. Souhaitez-vous que je vous le renvoie ?','Avez-vous reçu mon devis ? Je peux vous le renvoyer.'],
+['Si vous comparez plusieurs devis, je peux détailler les options à part. Est-ce que cela vous aiderait ?','Souhaitez-vous voir le prix des options séparément ?'],
+['Vous m’aviez proposé de reprendre contact à cette période. Est-ce le bon moment pour revoir le devis ?','Comme convenu, je vous recontacte. On reprend le devis ?'],
+['Je clos votre demande pour le moment. Si le projet reprend, vous pouvez me répondre ici. Aucune réponse nécessaire aujourd’hui.','Je clos la demande pour le moment. Vous pouvez me recontacter si besoin.']],
+nl:['Je offerte','Hallo,','Met vriendelijke groeten,','[Je naam]','Studioportretten',
+['Ik wilde even nagaan of je mijn offerte goed ontvangen hebt. Zal ik ze nog eens doorsturen?','Heb je mijn offerte ontvangen? Ik kan ze opnieuw sturen.'],
+['Als je offertes vergelijkt, kan ik de extra opties apart zetten. Zou dat helpen?','Zal ik de extra opties apart vermelden?'],
+['Je vroeg me om rond deze tijd opnieuw contact op te nemen. Past het nu om de offerte verder te bespreken?','Zoals afgesproken kom ik even terug op de offerte. Past het nu?'],
+['Ik sluit je aanvraag voorlopig af. Als je het project weer wilt oppakken, kun je hierop antwoorden. Je hoeft nu niets te doen.','Ik sluit je aanvraag voorlopig af. Laat gerust iets weten als je verder wilt.']]
+};
+function render(){
+ const lang=byId('lang').value,w=words[lang],short=byId('format').selectedIndex,job=byId('job');
+ job.placeholder=w[4];
+ const title=w[0]+(job.value.trim()?' — '+job.value.trim():'');
+ const body=w[5+byId('stage').selectedIndex][short];
+ const draft=byId('draft');draft.lang=lang;
+ draft.value=short?(job.value.trim()?job.value.trim()+' · ':'')+body:[title,w[1],body,w[2]+'\n'+w[3]].join('\n\n');
+ byId('status').textContent='';
+}
+for(const id of ['lang','stage','format','job'])byId(id).oninput=render;
+byId('draft').oninput=()=>byId('status').textContent='';
+byId('reset').onclick=()=>{for(const id of ['lang','stage','format'])byId(id).selectedIndex=0;byId('job').value='';render()};
+byId('copy').onclick=async()=>{const draft=byId('draft');try{await navigator.clipboard.writeText(draft.value);byId('status').textContent='Copied'}catch{draft.focus();draft.select();byId('status').textContent='Select Copy on your device'}};
+const url=new URL(byId('kit').href),params=new URLSearchParams(location.search);
+const variant=params.get('utm_content');
+if(params.get('utm_campaign')==='quote30' && params.get('utm_source')==='facebook'){
+ url.searchParams.set('utm_source','facebook');url.searchParams.set('utm_medium','organic_social');
+ if(['photo','freelance','es','nl','fr'].includes(variant))url.searchParams.set('utm_content',variant);
+}
+byId('kit').href=url.href;
+render();
+</script></body></html>
