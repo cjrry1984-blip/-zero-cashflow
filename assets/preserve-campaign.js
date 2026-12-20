@@ -15,7 +15,11 @@
     const localPath = raw.split(/[?#]/, 1)[0];
     const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
     const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
-    if (!local && !playbook) continue;
+    // Only the existing January reminder may continue through the extra generator step.
+    const reminder = raw === 'quote-follow-up.html' && target.origin === location.origin &&
+      safe('utm_source') === 'facebook' && safe('utm_medium') === 'organic_social' &&
+      safe('utm_campaign') === 'quote30' && safe('utm_content') === 'january_reply';
+    if (!local && !playbook && !reminder) continue;
     for (const key of required) target.searchParams.set(key, safe(key));
     const content = safe('utm_content');
     if (content) target.searchParams.set('utm_content', content);

@@ -1,0 +1,428 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+// Test the shipped HTML and script together without network access or packages.
+const root = new URL('../', import.meta.url);
+const base = 'https://cjrry1984-blip.github.io/-zero-cashflow/';
+const read = file => readFileSync(new URL(file, root), 'utf8');
+const pages = {en: 'quote-follow-up.html', es: 'quote-follow-up-es.html',
+  fr: 'quote-follow-up-fr.html', nl: 'quote-follow-up-nl.html'};
+const languages = Object.keys(pages);
+const query = values => '?' + new URLSearchParams(values);
+const campaign = variant => ({utm_source: 'facebook', utm_medium: 'organic_social',
+  utm_campaign: 'quote30', ...(variant ? {utm_content: variant} : {})});
+const defaults = {utm_source: 'quote_tool', utm_medium: 'website', utm_campaign: 'quote30'};
+const decode = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+  .replace(/&#(?:39|x27);/gi, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, '\u00a0');
+const attributes = source => Object.fromEntries([...source.matchAll(
+  /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
+)].map(([, name, double, single, plain]) => [name, decode(double ?? single ?? plain ?? '')]));
+
+class Element {
+  constructor(tagName, attrs, location, content = '') {
+    this.tagName = tagName;
+    this.attributes = {...attrs};
+    this.location = location;
+    this.id = attrs.id || '';
+    this.lang = attrs.lang || '';
+    this.textContent = decode(content.replace(/<[^>]*>/g, ''));
+    this.dataset = Object.fromEntries(Object.entries(attrs).filter(([key]) => key.startsWith('data-'))
+      .map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]));
+    this.options = [];
+    this.selectedIndex = 0;
+    this._value = tagName === 'textarea' ? decode(content) : attrs.value || '';
+    this.handlers = new Map();
+    this.focused = false;
+    this.selected = false;
+  }
+  get href() { return new URL(this.attributes.href || '', this.location).href; }
+  set href(value) { this.attributes.href = value; }
+  get value() { return this.tagName === 'select' ? this.options[this.selectedIndex]?.value || '' : this._value; }
+  set value(value) {
+    if (this.tagName === 'select') this.selectedIndex = this.options.findIndex(option => option.value === value);
+    else this._value = value;
+  }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  set innerHTML(_) { throw new Error('Runtime HTML insertion is forbidden for private project text'); }
+  focus() { this.focused = true; }
+  select() { this.selected = true; }
+  addEventListener(name, handler) {
+    this.handlers.set(name, [...this.handlers.get(name) || [], handler]);
+  }
+  async fire(name) {
+    const event = {target: this, preventDefault() {}};
+    if (typeof this['on' + name] === 'function') await this['on' + name](event);
+    for (const handler of this.handlers.get(name) || []) await handler(event);
+  }
+}
+function matches(node, selector) {
+  if (selector.startsWith('#')) return node.id === selector.slice(1);
+  const parsed = selector.match(/^([a-z]+)?(?:\[([^=\]]+)(?:="([^"]*)")?\])?$/);
+  assert.ok(parsed, 'Unsupported harness selector: ' + selector);
+  const [, tag, attribute, value] = parsed;
+  return (!tag || node.tagName === tag) && (!attribute || Object.hasOwn(node.attributes, attribute)) &&
+    (value === undefined || node.attributes[attribute] === value);
+}
+function parsePage(url) {
+  const location = new URL(url, base);
+  assert.equal(location.origin, new URL(base).origin);
+  const file = location.pathname.split('/').pop();
+  assert.ok(Object.values(pages).includes(file), 'Navigation stays on fixed generator pages');
+  const html = read(file);
+  const nodes = [...html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/g)].map(match => {
+    const [, tag, raw] = match;
+    const start = match.index + match[0].length;
+    const end = html.indexOf('</' + tag + '>', start);
+    const content = end < 0 ? '' : html.slice(start, end);
+    const node = new Element(tag, attributes(raw), location, content);
+    if (tag === 'select') {
+      node.options = [...content.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map(([, rawOption, label]) => {
+        const attrs = attributes(rawOption);
+        return {value: attrs.value ?? decode(label), selected: Object.hasOwn(attrs, 'selected')};
+      });
+      node.selectedIndex = Math.max(0, node.options.findIndex(option => option.selected));
+    }
+    return node;
+  });
+  const document = {
+    readyState: 'complete',
+    documentElement: nodes.find(node => node.tagName === 'html'),
+    getElementById: id => nodes.find(node => node.id === id) || null,
+    querySelectorAll: selector => nodes.filter(node => matches(node, selector)),
+    querySelector: selector => nodes.find(node => matches(node, selector)) || null
+  };
+  return {location, file, html, document, nodes, get: id => document.getElementById(id)};
+}
+function boot(url, {clipboard = 'success'} = {}) {
+  const page = parsePage(url);
+  const attempts = [], copied = [], redirects = [];
+  const deny = name => () => { attempts.push(name); throw new Error('Forbidden API: ' + name); };
+  page.location.replace = target => {
+    const next = new URL(target, page.location);
+    assert.equal(next.origin, new URL(base).origin);
+    assert.ok(Object.values(pages).includes(next.pathname.split('/').pop()));
+    redirects.push(next.href);
+  };
+  Object.defineProperty(page.document, 'cookie', {get: deny('cookie read'), set: deny('cookie write')});
+  const context = {
+    document: page.document, location: page.location, URL, URLSearchParams,
+    navigator: {sendBeacon: deny('beacon'), language: 'ja-JP', languages: ['ja-JP']},
+    fetch: deny('fetch'), XMLHttpRequest: deny('XMLHttpRequest'), WebSocket: deny('WebSocket'),
+    EventSource: deny('EventSource'), Image: deny('Image'), open: deny('window.open')
+  };
+  if (clipboard !== 'missing') context.navigator.clipboard = {writeText: async value => {
+    if (clipboard === 'denied') throw new Error('Clipboard permission denied');
+    copied.push(value);
+  }};
+  for (const name of ['localStorage', 'sessionStorage', 'indexedDB']) {
+    Object.defineProperty(context, name, {get: deny(name)});
+  }
+  context.window = context;
+  for (const [, raw, inline] of page.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const attrs = attributes(raw);
+    if (attrs.type === 'application/ld+json') { JSON.parse(inline); continue; }
+    if (attrs.src) assert.equal(attrs.src, 'assets/quote-follow-up.js');
+    vm.runInNewContext(attrs.src ? read(attrs.src) : inline, context,
+      {filename: attrs.src || page.file, timeout: 1000});
+  }
+  assert.deepEqual(attempts, []);
+  return {...page, attempts, copied, redirects};
+}
+function visit(url, options) {
+  const trail = [];
+  let page;
+  for (let hop = 0; hop < 3; hop++) {
+    page = boot(url, options);
+    if (!page.redirects.length) return {...page, trail};
+    assert.equal(page.redirects.length, 1);
+    url = page.redirects[0];
+    trail.push(url);
+  }
+  assert.fail('Locale routing must not loop: ' + trail.join(' -> '));
+}
+function assertLabels(link, expected) {
+  assert.deepEqual([...new URL(link.href).searchParams].sort(), Object.entries(expected).sort());
+}
+function assertPrivate(page) { assert.deepEqual(page.attempts, [], 'No storage, telemetry or network access'); }
+
+// Independent expectations from the existing 32 message choices in PR #26.
+const message = {
+  en: {subject: 'Your quote', greeting: 'Hi,', name: '[Your name]', example: 'Studio portraits',
+    starts: [['I wanted to check', 'Did you get my quote?'], ['If you’re comparing quotes', 'Would it help if'],
+      ['You asked me to check back', 'As agreed, I’m checking back.'], ['I’ll close this enquiry', 'I’ll close this enquiry']]},
+  es: {subject: 'Tu presupuesto', greeting: 'Hola,', name: '[Tu nombre]', example: 'Retratos en estudio',
+    starts: [['Quería confirmar', '¿Te llegó el presupuesto?'], ['Si estás comparando', '¿Te serviría ver'],
+      ['Me pediste que te escribiera', 'Como acordamos, vuelvo a escribirte.'], ['Dejo la consulta', 'Cierro la consulta']]},
+  fr: {subject: 'Votre devis', greeting: 'Bonjour,', name: '[Votre nom]', example: 'Portraits en studio',
+    starts: [['Je voulais vérifier', 'Avez-vous reçu mon devis ?'], ['Si vous comparez', 'Souhaitez-vous voir'],
+      ['Vous m’aviez proposé', 'Comme convenu, je vous recontacte.'], ['Je clos votre demande', 'Je clos la demande']]},
+  nl: {subject: 'Je offerte', greeting: 'Hallo,', name: '[Je naam]', example: 'Studioportretten',
+    starts: [['Ik wilde even nagaan', 'Heb je mijn offerte ontvangen?'], ['Als je offertes vergelijkt', 'Zal ik de extra opties'],
+      ['Je vroeg me om rond deze tijd', 'Zoals afgesproken kom ik even terug'], ['Ik sluit je aanvraag', 'Ik sluit je aanvraag']]}
+};
+const keywords = {en: /quote|estimate|follow-up/i, es: /presupuesto/i, fr: /devis/i, nl: /offerte/i};
+const englishNotice = {en: /English(?:[ -]only| only)|only (?:available )?in English/i,
+  es: /solo en inglés/i, fr: /uniquement en anglais/i, nl: /uitsluitend (?:in het Engels|Engelstalig)/i};
+
+for (const ui of languages) {
+  test(ui + ': translated HTML, defaults and reciprocal search metadata exist before JavaScript', () => {
+    const page = parsePage(pages[ui]);
+    assert.equal(page.document.documentElement.lang, ui);
+    assert.equal(page.get('lang').value, ui);
+    assert.equal(page.get('draft').lang, ui);
+    assert.ok(page.get('draft').value.includes(message[ui].starts[0][0]) ||
+      page.get('draft').value.includes(message[ui].starts[0][1]), 'Usable translated static draft');
+    assert.match(page.document.querySelector('title').textContent, keywords[ui]);
+    assert.match(page.document.querySelector('meta[name="description"]').getAttribute('content'), keywords[ui]);
+    const canonical = page.document.querySelectorAll('link[rel="canonical"]');
+    assert.equal(canonical.length, 1);
+    assert.equal(canonical[0].href, base + pages[ui]);
+    const alternates = page.document.querySelectorAll('link[rel="alternate"]');
+    assert.deepEqual(alternates.map(link => [link.getAttribute('hreflang'), link.href]).sort(),
+      [...Object.entries(pages).map(([locale, file]) => [locale, base + file]), ['x-default', base + pages.en]].sort());
+    assert.equal(page.document.querySelector('meta[property="og:url"]').getAttribute('content'), base + pages[ui]);
+    for (const property of ['og:title', 'og:description']) {
+      assert.match(page.document.querySelector('meta[property="' + property + '"]').getAttribute('content'), keywords[ui]);
+    }
+    assert.equal(page.document.querySelectorAll('a[data-ui-language]').length, 4);
+    assert.equal(page.document.querySelectorAll('script[src="assets/quote-follow-up.js"]').length, 1);
+    assert.match(page.document.querySelector('aside').textContent, englishNotice[ui]);
+    assert.match(page.document.querySelector('noscript').textContent, /\S/);
+    assertLabels(page.get('kit'), defaults);
+    assert.ok(read('sitemap.xml').includes('<loc>' + base + pages[ui] + '</loc>'));
+  });
+
+  test(ui + ': direct entry defaults to page language and ignores browser language', () => {
+    const page = visit(pages[ui]);
+    assert.equal(page.get('lang').value, ui);
+    assert.equal(page.get('draft').lang, ui);
+    assert.ok(page.get('draft').value.startsWith(message[ui].subject));
+    assert.equal(page.trail.length, 0);
+    assertPrivate(page);
+  });
+
+  for (const language of languages) {
+    test(ui + ' interface / ' + language + ' messages: all four stages and two formats remain usable', async () => {
+      const page = visit(pages[ui]);
+      const title = page.document.querySelector('title').textContent;
+      page.get('lang').value = language;
+      for (let stage = 0; stage < 4; stage++) for (let format = 0; format < 2; format++) {
+        page.get('stage').selectedIndex = stage;
+        page.get('format').selectedIndex = format;
+        await page.get('lang').fire('input');
+        const draft = page.get('draft').value, expected = message[language];
+        assert.ok(draft.includes(expected.starts[stage][format]), `${language}/${stage}/${format}: ${draft}`);
+        assert.equal(page.get('draft').lang, language);
+        assert.equal(page.get('job').placeholder, expected.example);
+        if (format === 0) {
+          assert.ok(draft.startsWith(expected.subject + '\n\n' + expected.greeting + '\n\n'));
+          assert.ok(draft.endsWith(expected.name));
+        } else {
+          assert.ok(draft.startsWith(expected.starts[stage][format]));
+          assert.equal(draft.includes(expected.name), false);
+        }
+        assert.equal(page.document.documentElement.lang, ui, 'Message choice does not change interface language');
+        assert.equal(page.document.querySelector('title').textContent, title);
+      }
+      assertPrivate(page);
+    });
+  }
+
+  test(ui + ': project stays literal, copy uses edits, status and reset preserve language choice', async () => {
+    const page = visit(pages[ui]);
+    const chosen = languages[(languages.indexOf(ui) + 1) % languages.length];
+    page.get('lang').value = chosen;
+    const project = ' <img src=x onerror=alert(1)> & private@example.test ';
+    page.get('job').value = project;
+    await page.get('job').fire('input');
+    assert.ok(page.get('draft').value.includes(' — ' + project.trim()));
+    page.get('format').selectedIndex = 1;
+    await page.get('format').fire('input');
+    assert.ok(page.get('draft').value.startsWith(project.trim() + ' · '));
+    page.get('draft').value = 'My private edited message <script>alert(1)</script>';
+    await page.get('draft').fire('input');
+    await page.get('copy').fire('click');
+    assert.deepEqual(page.copied, [page.get('draft').value]);
+    assert.ok(page.get('status').dataset.copied);
+    assert.equal(page.get('status').textContent, page.get('status').dataset.copied);
+    await page.get('draft').fire('input');
+    assert.equal(page.get('status').textContent, '');
+    page.get('stage').selectedIndex = 3;
+    await page.get('reset').fire('click');
+    assert.equal(page.get('lang').value, chosen);
+    assert.equal(page.get('stage').selectedIndex, 0);
+    assert.equal(page.get('format').selectedIndex, 0);
+    assert.equal(page.get('job').value, '');
+    assert.ok(page.get('draft').value.startsWith(message[chosen].subject));
+    assert.equal(page.get('status').textContent, '');
+    assertLabels(page.get('kit'), defaults);
+    assertPrivate(page);
+  });
+
+  for (const clipboard of ['denied', 'missing']) {
+    test(ui + ': ' + clipboard + ' clipboard offers a localized manual copy fallback', async () => {
+      const page = visit(pages[ui], {clipboard});
+      const draft = page.get('draft').value;
+      await page.get('copy').fire('click');
+      assert.equal(page.get('draft').value, draft);
+      assert.equal(page.get('draft').focused, true);
+      assert.equal(page.get('draft').selected, true);
+      assert.ok(page.get('status').dataset.copyFallback);
+      assert.equal(page.get('status').textContent, page.get('status').dataset.copyFallback);
+      assert.deepEqual(page.copied, []);
+      assertPrivate(page);
+    });
+  }
+}
+
+for (const variant of [undefined, 'photo', 'freelance', 'es', 'fr', 'nl']) {
+  test('quote30/' + (variant || 'default') + ': campaign selects locale and survives interface changes to checkout', () => {
+    const labels = campaign(variant);
+    const pollution = '&email=private%40example.test&job=private&draft=private&coupon=other&link=other' +
+      '&redirect=https%3A%2F%2Fexample.test&gclid=discard&fbclid=discard&utm_term=discard#private';
+    const page = visit(pages.en + query(labels) + pollution);
+    const expected = ['es', 'fr', 'nl'].includes(variant) ? variant : 'en';
+    assert.equal(page.document.documentElement.lang, expected);
+    assert.equal(page.get('lang').value, expected);
+    assertLabels(page.get('kit'), labels);
+    assert.equal(new URL(page.get('kit').href).pathname, '/-zero-cashflow/product.html');
+    for (const url of page.trail) {
+      const target = new URL(url);
+      assert.equal(target.hash, '');
+      assert.equal([...target.searchParams].some(([key]) => !Object.hasOwn(labels, key) && key !== 'lang'), false);
+    }
+    for (const link of page.document.querySelectorAll('a[data-ui-language]')) {
+      assertLabels(link, {...labels, ...(link.dataset.uiLanguage === 'en' ? {lang: 'en'} : {})});
+      assert.equal(new URL(link.href).hash, '');
+      const next = visit(link.href);
+      assert.equal(next.document.documentElement.lang, link.dataset.uiLanguage);
+      assert.equal(next.get('lang').value, link.dataset.uiLanguage);
+      assertLabels(next.get('kit'), labels);
+      assertCheckout(next.get('kit').href, labels);
+      assertPrivate(next);
+    }
+    assertPrivate(page);
+  });
+}
+
+test('explicit language selection overrides campaign; a locale URL overrides a conflicting campaign', () => {
+  for (const ui of languages) for (const override of languages) {
+    const page = visit(pages[ui] + query({...campaign('fr'), lang: override}));
+    assert.equal(page.document.documentElement.lang, override);
+    assert.equal(page.get('lang').value, override);
+    assertLabels(page.get('kit'), campaign('fr'));
+  }
+  for (const ui of ['es', 'fr', 'nl']) {
+    const page = visit(pages[ui] + query(campaign('nl')));
+    assert.equal(page.document.documentElement.lang, ui);
+    assert.equal(page.get('lang').value, ui);
+    assert.equal(page.trail.length, 0);
+  }
+});
+
+test('unsupported or duplicate lang cannot override a valid campaign or become a destination', () => {
+  for (const bad of ['de', '', 'FR', 'fr-FR', '//example.test', '<script>', 'x'.repeat(100)]) {
+    const page = visit(pages.en + query({...campaign('fr'), lang: bad}));
+    assert.equal(page.document.documentElement.lang, 'fr');
+    assertLabels(page.get('kit'), campaign('fr'));
+  }
+  for (const duplicate of ['fr', 'en']) {
+    const page = visit(pages.en + query({...campaign('fr'), lang: 'en'}) + '&lang=' + duplicate);
+    assert.equal(page.document.documentElement.lang, 'fr');
+  }
+});
+
+test('unknown, missing, malformed or duplicate campaign identities retain safe defaults', () => {
+  const cases = [];
+  for (const key of ['utm_source', 'utm_campaign']) {
+    const missing = new URLSearchParams(campaign('fr')); missing.delete(key); cases.push(missing);
+    for (const value of ['', 'unknown', 'person@example.test', 'two words', 'x'.repeat(100), '<script>']) {
+      const invalid = new URLSearchParams(campaign('fr')); invalid.set(key, value); cases.push(invalid);
+    }
+    for (const value of [campaign('fr')[key], 'second']) {
+      const duplicate = new URLSearchParams(campaign('fr')); duplicate.append(key, value); cases.push(duplicate);
+    }
+  }
+  for (const parameters of cases) {
+    const page = visit(pages.en + '?' + parameters);
+    assert.equal(page.document.documentElement.lang, 'en');
+    assertLabels(page.get('kit'), defaults);
+    assertCheckout(page.get('kit').href, defaults);
+  }
+});
+
+test('unrecognized or duplicate variant is omitted; medium is always the existing normalized label', () => {
+  const params = campaign();
+  for (const variant of ['', 'en', 'de', 'person@example.test', 'fr/fr', 'FR', '<script>', 'x'.repeat(100)]) {
+    const page = visit(pages.en + query({...params, utm_content: variant, utm_medium: 'untrusted'}));
+    assert.equal(page.document.documentElement.lang, 'en');
+    assertLabels(page.get('kit'), params);
+  }
+  for (const suffix of ['&utm_content=fr', '&utm_content=nl']) {
+    const page = visit(pages.en + query(campaign('fr')) + suffix);
+    assert.equal(page.document.documentElement.lang, 'en');
+    assertLabels(page.get('kit'), params);
+  }
+});
+
+function assertCheckout(productUrl, expected) {
+  const product = read('product.html');
+  const match = [...product.matchAll(/<a\b([^>]*)>/g)].map(([, raw]) => attributes(raw))
+    .find(attrs => Object.hasOwn(attrs, 'data-follow-up-checkout'));
+  assert.ok(match, 'Existing Follow-Up Kit checkout link remains in use');
+  assert.equal(match.target, '_blank');
+  assert.ok(match.rel.split(/\s+/).includes('noopener'));
+  const button = {href: match.href, getAttribute(name) { return this[name] ?? null; }};
+  const attempts = [];
+  vm.runInNewContext(read('assets/activate-checkout.js'), {
+    document: {readyState: 'complete', querySelector: selector =>
+      selector === '[data-follow-up-checkout]' ? button : null, querySelectorAll: () => []},
+    location: new URL(productUrl), URL, URLSearchParams,
+    fetch: (...args) => { attempts.push(args); throw new Error('No live checkout requests'); }
+  }, {timeout: 1000});
+  const checkout = new URL(button.href);
+  assert.equal(checkout.origin, 'https://payhip.com');
+  assert.equal(checkout.pathname, '/b/Q6StN');
+  assert.equal(checkout.username + checkout.password + checkout.hash, '');
+  assertLabels(button, expected);
+  assert.deepEqual(attempts, []);
+}
+
+test('product checkout continues to disclose that the paid kit is English', () => {
+  const product = read('product.html');
+  const purchase = product.match(/<aside\b[^>]*id="purchase"[^>]*>([\s\S]*?)<\/aside>/);
+  assert.ok(purchase);
+  assert.match(purchase[1].replace(/<[^>]*>/g, ''), englishNotice.en);
+});
+
+test('January reminder retains only its known public labels via free templates, generator and kit', () => {
+  const match = read('free-follow-up.html').match(/<a\b[^>]*href="quote-follow-up\.html"[^>]*>/);
+  assert.ok(match);
+  const attrs = attributes(match[0]);
+  assert.ok(Object.hasOwn(attrs, 'data-preserve-campaign'));
+  const labels = campaign('january_reply');
+  function templateLink(search, raw = attrs.href) {
+    const location = new URL('free-follow-up.html' + search, base);
+    const link = {getAttribute: key => key === 'href' ? raw : null, href: new URL(raw, location).href};
+    const document = {querySelectorAll: selector => selector === 'a[data-preserve-campaign]' ? [link] : []};
+    vm.runInNewContext(read('assets/preserve-campaign.js'), {URL, URLSearchParams, location, document});
+    return link;
+  }
+  const link = templateLink(query(labels) + '&job=private&coupon=bad&email=private&redirect=other');
+  assertLabels(link, labels);
+  const page = visit(link.href);
+  assert.equal(page.document.documentElement.lang, 'en');
+  assertLabels(page.get('kit'), labels);
+  assertCheckout(page.get('kit').href, labels);
+  for (const key of Object.keys(labels)) {
+    assertLabels(templateLink(query(labels) + '&' + key + '=' + labels[key]), {});
+    assertLabels(templateLink(query({...labels,[key]:'unrelated'})), {});
+  }
+  for (const raw of ['https://example.test/quote-follow-up.html', 'quote-follow-up.html?foo=1']) {
+    assert.equal(templateLink(query(labels), raw).href, new URL(raw, base).href);
+  }
+  assertPrivate(page);
+});
