@@ -87,10 +87,10 @@ async function content(page, locale, withCampaign = false, dynamic = true) {
   const priceLayout = await page.locator('.product-price').evaluate(node => {
     const range = document.createRange(); range.selectNodeContents(node);
     const rects = [...range.getClientRects()];
-    return {lines: new Set(rects.map(r => Math.round(r.top))).size, right: Math.max(...rects.map(r => r.right)), cardRight: node.closest('#purchase').getBoundingClientRect().right};
+    return {lines: new Set(rects.map(r => Math.round(r.top))).size, right: Math.max(...rects.map(r => r.right)), cardRight: node.closest('#purchase').getBoundingClientRect().right, fontSize: getComputedStyle(node).fontSize, fontFamily: getComputedStyle(node).fontFamily};
   });
   assert.equal(priceLayout.lines, 1, 'price stays together on one line');
-  assert.ok(priceLayout.right <= priceLayout.cardRight - 1, 'price stays inside its purchase card');
+  assert.ok(priceLayout.right <= priceLayout.cardRight - 1, `price stays inside its purchase card: ${JSON.stringify(priceLayout)}`);
   if (page.viewportSize().width <= 720) {
     assert.equal(await page.locator('#purchase').evaluate(node => getComputedStyle(node).order), '-1', 'mobile purchase order is retained');
   }
@@ -166,11 +166,18 @@ async function content(page, locale, withCampaign = false, dynamic = true) {
       await noOverflow(page);
     });
   }
-  for (const width of [320, 768]) for (const locale of Object.keys(pages)) {
-    await check(`${locale}: root text 16px to 32px at ${width}px`, {viewport: {width, height: 900}, isMobile: width < 720, hasTouch: width < 720}, async page => {
+  for (const width of [320, 768, 881]) for (const locale of Object.keys(pages)) {
+    await check(`${locale}: root text 16px to 32px with wide price fallback at ${width}px`, {viewport: {width, height: 900}, isMobile: width < 720, hasTouch: width < 720}, async page => {
       await page.goto(`${origin}/${pages[locale]}`);
+      const basePriceSize = await page.locator('.product-price').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
       await page.addStyleTag({content: 'html{font-size:200% !important}'});
       assert.equal(await page.locator('html').evaluate(node => getComputedStyle(node).fontSize), '32px');
+      assert.equal(await page.locator('.product-price').evaluate(node => parseFloat(getComputedStyle(node).fontSize)), basePriceSize * 2, 'price retains the full 200% text scale');
+      await content(page, locale);
+      await noOverflow(page);
+      // The broad Ubuntu fallback exposed a real price overflow that narrower
+      // local system fonts concealed; exercise it without downloading a font.
+      await page.addStyleTag({content: '.product-price{font-family:"DejaVu Sans",monospace!important}'});
       await content(page, locale);
       await noOverflow(page);
       await purchaseAnchor(page);
