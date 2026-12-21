@@ -10,16 +10,17 @@
     if (!valid) return null;
     const target = new URL(valid);
     const incoming = new URLSearchParams(location.search);
-    const fromPhotographers =
-      incoming.get('utm_campaign') === 'photographer_booking_flow';
-    const safeLabel = value => /^[a-zA-Z0-9_-]{1,80}$/.test(value || '') ? value : null;
+    const safeLabel = key => {
+      const values = incoming.getAll(key);
+      return values.length === 1 && /^[a-zA-Z0-9_-]{1,80}$/.test(values[0]) ? values[0] : null;
+    };
     const fromChecklist = key === 'website_playbook' && location.pathname.endsWith('/website-fix-checklist.html');
     const defaultSource = fromChecklist ? 'free_checklist' : key === 'followup_kit' ? 'izzopac_followup' : key === 'quickcards' ? 'izzopac_quickcards' : key === 'chaos_premium' ? 'izzopac_chaos' : 'izzopac_auditor';
-    target.searchParams.set('utm_source', safeLabel(incoming.get('utm_source')) || defaultSource);
-    target.searchParams.set('utm_medium', safeLabel(incoming.get('utm_medium')) || 'website');
-    target.searchParams.set('utm_campaign', safeLabel(incoming.get('utm_campaign')) || (fromChecklist ? 'checklist_to_playbook' : fromPhotographers ?
-      'photographer_booking_flow' : (key === 'quickcards' ? 'quickcards' : key === 'chaos_premium' ? 'chaos_premium' : key === 'followup_kit' ? 'followup_kit' : 'free_website_audit')));
-    const variant = safeLabel(incoming.get('utm_content'));
+    target.searchParams.set('utm_source', safeLabel('utm_source') || defaultSource);
+    target.searchParams.set('utm_medium', safeLabel('utm_medium') || 'website');
+    target.searchParams.set('utm_campaign', safeLabel('utm_campaign') || (fromChecklist ? 'checklist_to_playbook' :
+      (key === 'quickcards' ? 'quickcards' : key === 'chaos_premium' ? 'chaos_premium' : key === 'followup_kit' ? 'followup_kit' : 'free_website_audit')));
+    const variant = safeLabel('utm_content');
     if (variant) target.searchParams.set('utm_content', variant);
     return target.href;
   }

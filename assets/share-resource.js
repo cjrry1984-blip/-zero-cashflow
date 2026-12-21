@@ -31,6 +31,7 @@
             field.setAttribute('data-share-fallback', '');
             container.appendChild(field);
           }
+          field.setAttribute('aria-label', button.getAttribute('data-error') || 'Copy this link');
           field.value = url;
           field.focus();
           field.select();

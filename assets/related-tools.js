@@ -179,7 +179,7 @@
     card.appendChild(element('p', '', copy));
     const link = element('a', 'izzopac-next-link', config.action || 'Explore this option');
     link.href = url;
-    link.setAttribute('aria-label', title);
+    link.setAttribute('aria-label', link.textContent + ': ' + title);
     card.appendChild(link);
     grid.appendChild(card);
   }
