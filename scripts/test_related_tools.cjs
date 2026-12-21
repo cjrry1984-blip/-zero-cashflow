@@ -8,10 +8,16 @@ const ROOT = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(ROOT, 'assets/related-tools.js'), 'utf8');
 const pages = [
   'website-auditor.html', 'website-fix-checklist.html', 'quickcards.html',
-  'chaos-button.html', 'product.html', 'free-follow-up.html', 'website-review.html',
+  'chaos-button.html', 'product.html', 'product-nl.html', 'product-fr.html', 'product-es.html',
+  'free-follow-up.html', 'website-review.html',
   ...['birthday', 'thank-you', 'congratulations', 'love', 'get-well',
     'sorry', 'new-baby', 'thinking-of-you', 'christmas', 'new-year'].map(s => 'quickcards-' + s + '.html')
 ];
+const actions = {
+  'product-nl.html': 'Bekijk deze optie',
+  'product-fr.html': 'Découvrir cette option',
+  'product-es.html': 'Explorar esta opción'
+};
 class FakeElement {
   constructor(tag) {
     this.tagName = tag;
@@ -49,12 +55,17 @@ for (const page of pages) {
     assert.equal(result.links.length, 3);
     assert.equal(result.head.children.length, 1);
     assert.equal(result.head.children[0].href,'assets/related-tools.css');
-    for (const link of result.links) {
+    const titles = flatten(result.main).filter(node => node.tagName === 'h3').map(node => node.textContent);
+    for (const [index, link] of result.links.entries()) {
       const url = new URL(link.href);
       assert.equal(url.origin,'https://cjrry1984-blip.github.io');
       assert.ok(url.pathname.startsWith('/-zero-cashflow/'));
       assert.ok(link.attributes['aria-label'].length > 8);
-      assert.ok(link.textContent);
+      assert.equal(link.textContent, actions[page] || 'Explore this option');
+      assert.ok(link.attributes['aria-label'].startsWith(link.textContent),
+        'Speech users can activate the link using its visible localized text');
+      assert.ok(link.attributes['aria-label'].includes(titles[index]),
+        'The accessible name also identifies the specific destination');
     }
     vm.runInNewContext(source, result.ctx, { timeout: 1000 });
     assert.equal(result.main.children.length, 1, 're-running must not duplicate UI');

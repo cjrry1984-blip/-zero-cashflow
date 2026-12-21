@@ -132,9 +132,12 @@ for (const [label, getResponse] of scenarios) {
 }
 
 // The Follow-Up Kit uses its own static checkout element instead of the JSON route.
-function simulateFollowUp(search = '') {
+function simulateFollowUp(search = '', page = 'product.html') {
+  const html = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+  const link = html.match(/<a\b(?=[^>]*\bdata-follow-up-checkout\b)[^>]*\bhref="([^"]+)"/);
+  assert.ok(link, page + ': static Follow-Up checkout exists');
   const button = {
-    href: 'https://payhip.com/b/Q6StN',
+    href: link[1],
     getAttribute(name) { return this[name] ?? null; }
   };
   const document = {
@@ -146,7 +149,7 @@ function simulateFollowUp(search = '') {
   };
   const requests = [];
   vm.runInNewContext(source, {
-    document, location: new URL('https://izzopac.test/product.html' + search),
+    document, location: new URL('https://izzopac.test/' + page + search),
     URL, URLSearchParams,
     fetch(...args) { requests.push(args); }
   });
@@ -154,6 +157,7 @@ function simulateFollowUp(search = '') {
   const target = new URL(button.href);
   assert.equal(target.origin, 'https://payhip.com');
   assert.equal(target.pathname, '/b/Q6StN');
+  assert.equal([...target.searchParams].length, new Set(target.searchParams.keys()).size, 'Checkout never emits duplicate labels');
   return Object.fromEntries(target.searchParams);
 }
 
@@ -185,4 +189,67 @@ test('checklist uses guarded route and preserves its own default attribution', a
   });
   const result = await simulate({page:'website-fix-checklist.html',getResponse:async()=>{throw Error('offline')}});
   assert.equal(result.button.hidden,true);assert.equal(result.notice.hidden,false);
+});
+
+const allCheckoutRoutes = [
+  ...['product.html', 'product-nl.html', 'product-fr.html', 'product-es.html'].map(page =>
+    ({page, key: 'followup_kit', source: 'izzopac_followup', campaign: 'followup_kit'})),
+  {page: 'quickcards.html', key: 'quickcards', source: 'izzopac_quickcards', campaign: 'quickcards'},
+  {page: 'chaos-button.html', key: 'chaos_premium', source: 'izzopac_chaos', campaign: 'chaos_premium'},
+  {page: 'website-auditor.html', key: 'website_playbook', source: 'izzopac_auditor', campaign: 'free_website_audit'},
+  {page: 'website-fix-checklist.html', key: 'website_playbook', source: 'free_checklist', campaign: 'checklist_to_playbook'}
+];
+const publicLabels = {utm_source: 'facebook', utm_medium: 'paid_social', utm_campaign: 'quote30', utm_content: 'question_a_fr'};
+const defaultsFor = route => ({utm_source: route.source, utm_medium: 'website', utm_campaign: route.campaign});
+async function assertRouteLabels(route, incoming, expected, scenario) {
+  const search = '?' + incoming;
+  try {
+    if (route.key === 'followup_kit') assert.deepEqual(simulateFollowUp(search, route.page), expected);
+    else assertOpenCheckout(await simulate({key: route.key, page: route.page, search}), route.key, expected);
+  } catch (error) {
+    error.message = route.page + ' (' + scenario + '): ' + error.message;
+    throw error;
+  }
+}
+
+test('all checkout routes reject one duplicate label while retaining other valid fields', async () => {
+  for (const route of allCheckoutRoutes) for (const key of Object.keys(publicLabels)) {
+    const incoming = new URLSearchParams(publicLabels);
+    incoming.append(key, 'second');
+    const expected = {...publicLabels};
+    if (key === 'utm_content') delete expected[key];
+    else expected[key] = defaultsFor(route)[key];
+    await assertRouteLabels(route, incoming, expected, 'duplicate ' + key);
+  }
+});
+
+test('duplicate values are rejected even when identical, empty or unsafe in either order', async () => {
+  const scenarios = {
+    identical: value => [value, value],
+    'second empty': value => [value, ''],
+    'safe then unsafe': value => [value, 'private@example.test'],
+    'unsafe then safe': value => ['private@example.test', value]
+  };
+  for (const route of allCheckoutRoutes) for (const [scenario, values] of Object.entries(scenarios)) {
+    const incoming = new URLSearchParams();
+    for (const [key, value] of Object.entries(publicLabels)) for (const entry of values(value)) incoming.append(key, entry);
+    await assertRouteLabels(route, incoming, defaultsFor(route), scenario);
+  }
+});
+
+test('duplicate photographer campaign cannot re-enter through the fallback branch', async () => {
+  for (const route of allCheckoutRoutes) {
+    const incoming = new URLSearchParams({utm_campaign: 'photographer_booking_flow'});
+    incoming.append('utm_campaign', '');
+    await assertRouteLabels(route, incoming, defaultsFor(route), 'duplicate photographer campaign');
+  }
+});
+
+test('all checkout routes keep the 80-character label boundary and omit private parameters', async () => {
+  for (const route of allCheckoutRoutes) for (const size of [80, 81]) {
+    const expected = Object.fromEntries(Object.keys(publicLabels).map(key => [key, 'A'.repeat(size)]));
+    const incoming = new URLSearchParams({...expected, email: 'private@example.test', job: 'PRIVATE_PROJECT',
+      draft: 'PRIVATE_DRAFT', gclid: 'PRIVATE_CLICK', fbclid: 'PRIVATE_CLICK', redirect: 'https://example.test', coupon: 'PRIVATE'});
+    await assertRouteLabels(route, incoming, size === 80 ? expected : defaultsFor(route), size + '-character labels');
+  }
 });

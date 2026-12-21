@@ -14,6 +14,7 @@ const pages = {en: 'product.html', nl: 'product-nl.html', fr: 'product-fr.html',
 const generators = {en: 'quote-follow-up.html', nl: 'quote-follow-up-nl.html', fr: 'quote-follow-up-fr.html', es: 'quote-follow-up-es.html'};
 const notices = {en: /English/i, nl: /Engels/i, fr: /anglais/i, es: /inglés/i};
 const relatedTitles = {en: 'Try something free first', nl: 'Probeer eerst iets gratis', fr: 'Essayez d’abord une ressource gratuite', es: 'Prueba primero un recurso gratuito'};
+const shareNames = {en: 'Copy this link', nl: 'Kopieer deze link', fr: 'Copiez ce lien', es: 'Copia este enlace'};
 const originalExample = 'Hi Alex, as agreed, I’m checking in about the portrait session. Would it help to see the price for digital files without prints?';
 const campaign = 'utm_source=facebook&utm_medium=paid_social&utm_campaign=quote30&utm_content=question_a_fr';
 const campaignKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
@@ -51,13 +52,48 @@ async function check(name, options, run) {
 }
 
 async function noOverflow(page) {
-  const size = await page.evaluate(() => ({width: innerWidth, actual: document.documentElement.scrollWidth}));
-  assert.ok(size.actual <= size.width + 1, `horizontal overflow: ${size.actual}px at ${size.width}px`);
+  const expected = page.viewportSize().width;
+  const size = await page.evaluate(() => ({width: document.documentElement.clientWidth, actual: document.documentElement.scrollWidth}));
+  // Mobile Chromium can enlarge innerWidth to fit overflowing content.
+  assert.ok(size.width <= expected + 1 && size.actual <= Math.min(size.width, expected) + 1,
+    `horizontal overflow: ${size.actual}px (client ${size.width}px) at configured ${expected}px`);
+}
+
+async function purchaseAnchor(page) {
+  await page.locator('.product-top-actions .cta').click();
+  await page.waitForFunction(() => {
+    const top = document.getElementById('purchase').getBoundingClientRect().top;
+    return top >= document.querySelector('.site-header').getBoundingClientRect().bottom - 1 && top < document.documentElement.clientHeight - 80;
+  });
+}
+
+async function keyboardCheckout(page) {
+  await page.keyboard.press('Tab');
+  // Poll through smooth scrolling: a focused link must become visible without
+  // Playwright forcing a scrollIntoView that could conceal a sticky-card defect.
+  await page.waitForFunction(() => {
+    const link = document.activeElement;
+    if (!link.hasAttribute('data-follow-up-checkout')) return false;
+    const r = link.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return y >= document.querySelector('.site-header').getBoundingClientRect().bottom &&
+      y < document.documentElement.clientHeight && hit && (hit === link || link.contains(hit));
+  });
 }
 
 async function content(page, locale, withCampaign = false, dynamic = true) {
   assert.equal(await page.locator('html').getAttribute('lang'), locale);
   assert.equal(await page.locator('.product-price').innerText(), '€17.99');
+  const priceLayout = await page.locator('.product-price').evaluate(node => {
+    const range = document.createRange(); range.selectNodeContents(node);
+    const rects = [...range.getClientRects()];
+    return {lines: new Set(rects.map(r => Math.round(r.top))).size, right: Math.max(...rects.map(r => r.right)), cardRight: node.closest('#purchase').getBoundingClientRect().right, fontSize: getComputedStyle(node).fontSize, fontFamily: getComputedStyle(node).fontFamily};
+  });
+  assert.equal(priceLayout.lines, 1, 'price stays together on one line');
+  assert.ok(priceLayout.right <= priceLayout.cardRight - 1, `price stays inside its purchase card: ${JSON.stringify(priceLayout)}`);
+  if (page.viewportSize().width <= 720) {
+    assert.equal(await page.locator('#purchase').evaluate(node => getComputedStyle(node).order), '-1', 'mobile purchase order is retained');
+  }
   const warnings = page.locator('[data-product-download-language]');
   assert.equal(await warnings.count(), 2, 'English-download warning in hero and purchase');
   for (const warning of await warnings.all()) assert.match(await warning.innerText(), notices[locale]);
@@ -82,6 +118,11 @@ async function content(page, locale, withCampaign = false, dynamic = true) {
   if (dynamic) {
     assert.equal(await page.locator('#izzopac-next-title').innerText(), relatedTitles[locale]);
     assert.equal(await page.locator('#izzopac-next-steps a').count(), 3);
+    for (const link of await page.locator('#izzopac-next-steps a').all()) {
+      const visible = (await link.innerText()).trim(), name = await link.getAttribute('aria-label');
+      assert.ok(name && name.includes(visible), 'accessible card name includes its visible localized text');
+      assert.equal(await page.getByRole('link', {name, exact: true}).count(), 1);
+    }
     if (locale !== 'en') assert.doesNotMatch(await page.locator('#izzopac-next-steps').innerText(), /CONTINUE EXPLORING|Explore this option|No sign-in/);
   }
   const languageLinks = page.locator('#product-language a[hreflang]');
@@ -118,15 +159,70 @@ async function content(page, locale, withCampaign = false, dynamic = true) {
       await page.goto(`${origin}/${pages[locale]}?${campaign}`, {waitUntil: 'networkidle'});
       await content(page, locale, true);
       await noOverflow(page);
-      await page.locator('.product-top-actions .cta').click();
-      await page.waitForFunction(() => {
-        const top = document.getElementById('purchase').getBoundingClientRect().top;
-        return top >= document.querySelector('.site-header').getBoundingClientRect().bottom - 1 && top < innerHeight - 80;
-      });
-      await page.locator('[data-follow-up-checkout]').scrollIntoViewIfNeeded();
+      await purchaseAnchor(page);
+      await keyboardCheckout(page);
       const button = await page.locator('[data-follow-up-checkout]').boundingBox();
       assert.ok(button.height >= 44 && button.width > 100, 'checkout has a usable mobile target');
       await noOverflow(page);
+    });
+  }
+  for (const width of [320, 768, 881]) for (const locale of Object.keys(pages)) {
+    await check(`${locale}: root text 16px to 32px with wide price fallback at ${width}px`, {viewport: {width, height: 900}, isMobile: width < 720, hasTouch: width < 720}, async page => {
+      await page.goto(`${origin}/${pages[locale]}`);
+      const basePriceSize = await page.locator('.product-price').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+      await page.addStyleTag({content: 'html{font-size:200% !important}'});
+      assert.equal(await page.locator('html').evaluate(node => getComputedStyle(node).fontSize), '32px');
+      assert.equal(await page.locator('.product-price').evaluate(node => parseFloat(getComputedStyle(node).fontSize)), basePriceSize * 2, 'price retains the full 200% text scale');
+      await content(page, locale);
+      await noOverflow(page);
+      // The broad Ubuntu fallback exposed a real price overflow that narrower
+      // local system fonts concealed; exercise it without downloading a font.
+      await page.addStyleTag({content: '.product-price{font-family:"DejaVu Sans",monospace!important}'});
+      await content(page, locale);
+      await noOverflow(page);
+      await purchaseAnchor(page);
+      await keyboardCheckout(page);
+      await noOverflow(page);
+    });
+  }
+  for (const locale of Object.keys(pages)) {
+    await check(`${locale}: landscape keyboard checkout at 844x390`, {viewport: {width: 844, height: 390}, isMobile: true, hasTouch: true}, async page => {
+      await page.goto(`${origin}/${pages[locale]}`);
+      await content(page, locale);
+      await noOverflow(page);
+      await purchaseAnchor(page);
+      await keyboardCheckout(page);
+    });
+    await check(`${locale}: duplicate checkout labels use safe defaults`, {}, async page => {
+      await page.goto(`${origin}/${pages[locale]}?utm_source=facebook&utm_source=instagram&utm_medium=paid_social&utm_medium=organic_social&utm_campaign=quote30&utm_campaign=photographer_booking_flow&utm_content=question_a_fr&utm_content=example_b_nl&email=PRIVATE_EMAIL_TEST`);
+      const url = new URL(await page.locator('[data-follow-up-checkout]').getAttribute('href'));
+      assert.equal(url.origin + url.pathname, 'https://payhip.com/b/Q6StN');
+      assert.deepEqual(Object.fromEntries(url.searchParams), {utm_source: 'izzopac_followup', utm_medium: 'website', utm_campaign: 'followup_kit'});
+    });
+    await check(`${locale}: accessible manual share fallback without share or clipboard`, {viewport: {width: 320, height: 900}, isMobile: true, hasTouch: true}, async (page, context) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'share', {configurable: true, value: undefined});
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+      });
+      await page.goto(`${origin}/${generators[locale]}?${campaign}&lang=${locale}&email=PRIVATE_EMAIL_TEST#private-fragment`);
+      await page.locator('#job').fill('PRIVATE_PROJECT_TEST');
+      await page.locator('#draft').fill('PRIVATE_DRAFT_TEST');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await page.locator('#share-tool').click();
+        const field = page.getByRole('textbox', {name: shareNames[locale], exact: true});
+        assert.equal(await field.count(), 1);
+        assert.equal(await page.locator('[data-share-fallback]').count(), 1, 'reuses the manual field');
+        const state = await field.evaluate(node => ({value: node.value, readOnly: node.readOnly, focused: document.activeElement === node, start: node.selectionStart, end: node.selectionEnd}));
+        assert.ok(state.readOnly && state.focused);
+        assert.equal(state.start, 0); assert.equal(state.end, state.value.length);
+        const url = new URL(state.value);
+        assert.equal(url.origin, origin); assert.equal(url.pathname, '/' + generators[locale]); assert.equal(url.hash, '');
+        assert.deepEqual(Object.fromEntries(url.searchParams), {utm_source: 'visitor_share', utm_medium: 'share', utm_campaign: 'quote_generator'});
+        assert.ok(!state.value.includes('PRIVATE_'));
+      }
+      await noOverflow(page);
+      assert.deepEqual(await page.evaluate(() => ({local: localStorage.length, session: sessionStorage.length})), {local: 0, session: 0});
+      assert.deepEqual(await context.cookies(), []);
     });
   }
   for (const locale of Object.keys(pages)) {
