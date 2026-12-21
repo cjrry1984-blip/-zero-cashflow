@@ -124,7 +124,7 @@ function boot(url, {clipboard = 'success'} = {}) {
   for (const [, raw, inline] of page.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     const attrs = attributes(raw);
     if (attrs.type === 'application/ld+json') { JSON.parse(inline); continue; }
-    if (attrs.src) assert.equal(attrs.src, 'assets/quote-follow-up.js');
+    if (attrs.src) assert.ok(['assets/quote-follow-up.js','assets/share-resource.js'].includes(attrs.src));
     vm.runInNewContext(attrs.src ? read(attrs.src) : inline, context,
       {filename: attrs.src || page.file, timeout: 1000});
   }
@@ -411,6 +411,17 @@ test('January reminder retains only its known public labels via free templates, 
     vm.runInNewContext(read('assets/preserve-campaign.js'), {URL, URLSearchParams, location, document});
     return link;
   }
+  for (const post of [campaign('cleaning_choice'), {...campaign('new_year_routine'),utm_campaign:'jan27_free_followup'}]) {
+    const target = templateLink(query(post)+'&job=private&email=private');
+    assertLabels(target, post);
+    const generator = visit(target.href);
+    assertLabels(generator.get('kit'), post);
+    assertCheckout(generator.get('kit').href, post);
+    assertPrivate(generator);
+    for (const key of Object.keys(post)) assertLabels(templateLink(query(post)+'&'+key+'='+post[key]), {});
+    assertLabels(templateLink(query({...post,utm_medium:'paid_social'})), {});
+    assertLabels(templateLink(query({...post,utm_content:post.utm_content==='cleaning_choice'?'new_year_routine':'cleaning_choice'})), {});
+  }
   const link = templateLink(query(labels) + '&job=private&coupon=bad&email=private&redirect=other');
   assertLabels(link, labels);
   const page = visit(link.href);
@@ -449,5 +460,26 @@ test('ambiguous medium and unapproved channels cannot claim paid traffic', () =>
       'instagram&utm_medium=other','unknown&utm_medium=paid_social','instagram&utm_medium=paid_social&utm_source=x']) {
     const page = visit(pages.en + '?utm_campaign=quote30&utm_source=' + suffix);
     assertLabels(page.get('kit'), defaults);
+  }
+});
+
+test('homepage links directly to the generator before the directory', () => {
+  const home=read('index.html');
+  assert.ok(home.slice(home.indexOf('id="start-free"'), home.indexOf('id="directory"')).includes('href="quote-follow-up.html"'));
+});
+
+test('share only the public tool in the current language, never the draft or incoming parameters', async () => {
+  const tags={utm_source:'visitor_share',utm_medium:'share',utm_campaign:'quote_generator'};
+  for (const ui of languages) {
+    const page=visit(pages[ui]+'?email=private&job=private#private');
+    page.get('draft').value='my private quote';
+    page.get('job').value='my private project';
+    assert.deepEqual(page.copied,[]);
+    await page.get('share-tool').fire('click');
+    assert.deepEqual(page.copied,[base+pages[ui]+query(tags)]);
+    const recipient=visit(page.copied[0]);
+    assertLabels(recipient.get('kit'),tags);
+    assertCheckout(recipient.get('kit').href,tags);
+    assertPrivate(page);
   }
 });

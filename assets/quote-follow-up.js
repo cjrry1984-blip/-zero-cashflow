@@ -11,7 +11,19 @@ const medium=single('utm_medium');
 const social=['facebook','instagram','linkedin','pinterest','tiktok','youtube','threads','x','reddit'].includes(source);
 const campaign=single('utm_campaign')==='quote30' && social && params.getAll('utm_medium').length<=1
  && (['paid_social','organic_social'].includes(medium) || source==='facebook');
+const organicPost=source==='facebook' && medium==='organic_social' &&
+ ((single('utm_campaign')==='jan27_free_followup' && variant==='new_year_routine') ||
+  (single('utm_campaign')==='quote30' && variant==='cleaning_choice'));
+const sharedTool=source==='visitor_share' && medium==='share' && single('utm_campaign')==='quote_generator';
 function tagCampaign(url){
+ if(organicPost || sharedTool){
+  url.searchParams.set('utm_source',source);
+  url.searchParams.set('utm_medium',medium);
+  url.searchParams.set('utm_campaign',single('utm_campaign'));
+  if(organicPost)url.searchParams.set('utm_content',variant);
+  else url.searchParams.delete('utm_content');
+  return url;
+ }
  if(campaign){
   url.searchParams.set('utm_source',source);url.searchParams.set('utm_medium',medium==='paid_social'?'paid_social':'organic_social');
   url.searchParams.set('utm_campaign','quote30');
