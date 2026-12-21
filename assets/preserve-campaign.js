@@ -13,7 +13,7 @@
     if (!raw) continue;
     const target = new URL(raw, location.href);
     const localPath = raw.split(/[?#]/, 1)[0];
-    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
+    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'product-nl.html', 'product-fr.html', 'product-es.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
     const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
     // Only scheduled Facebook follow-ups may continue through the generator.
     const reminder = raw === 'quote-follow-up.html' && target.origin === location.origin &&

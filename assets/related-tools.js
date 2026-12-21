@@ -48,6 +48,42 @@
         ['Free', 'Check your business website', 'Explore the free mobile website audit.', 'website-auditor.html']
       ]
     },
+    'product-nl.html': {
+      eyebrow: 'ONTDEK MEER',
+      title: 'Probeer eerst iets gratis',
+      intro: 'Bekijk of deze aanpak bij je past voordat je een toolkit koopt.',
+      action: 'Bekijk deze optie',
+      privacy: 'Je hoeft niet in te loggen en er zijn geen trackingcookies nodig om deze links te bekijken. Betaalde producten en diensten blijven altijd optioneel.',
+      links: [
+        ['Gratis', 'Kopieer drie opvolgberichten', 'Praktische voorbeelden in het Engels voor aanvragen en offertes.', 'free-follow-up.html'],
+        ['Gratis', 'Bereken de waarde van bespaarde tijd', 'Gebruik de eenvoudige ROI-calculator in het Engels.', 'tools/roi-calculator.html'],
+        ['Gratis', 'Controleer je bedrijfswebsite', 'Ontdek de gratis mobiele website-audit in het Engels.', 'website-auditor.html']
+      ]
+    },
+    'product-fr.html': {
+      eyebrow: 'POUR ALLER PLUS LOIN',
+      title: 'Essayez d’abord une ressource gratuite',
+      intro: 'Vérifiez si cette approche vous convient avant d’acheter un kit.',
+      action: 'Découvrir cette option',
+      privacy: 'Aucune connexion ni aucun cookie de suivi n’est nécessaire pour consulter ces liens. Les produits et services payants restent toujours facultatifs.',
+      links: [
+        ['Gratuit', 'Copiez trois messages de relance', 'Des exemples pratiques en anglais pour les demandes et les devis.', 'free-follow-up.html'],
+        ['Gratuit', 'Calculez la valeur du temps gagné', 'Utilisez le calculateur simple de retour sur investissement, en anglais.', 'tools/roi-calculator.html'],
+        ['Gratuit', 'Vérifiez votre site professionnel', 'Découvrez l’audit mobile gratuit de votre site, en anglais.', 'website-auditor.html']
+      ]
+    },
+    'product-es.html': {
+      eyebrow: 'SIGUE EXPLORANDO',
+      title: 'Prueba primero un recurso gratuito',
+      intro: 'Comprueba si este enfoque te sirve antes de comprar un kit.',
+      action: 'Explorar esta opción',
+      privacy: 'No necesitas iniciar sesión ni cookies de seguimiento para visitar estos enlaces. Los productos y servicios de pago siempre son opcionales.',
+      links: [
+        ['Gratis', 'Copia tres mensajes de seguimiento', 'Ejemplos prácticos en inglés para consultas y presupuestos.', 'free-follow-up.html'],
+        ['Gratis', 'Calcula el valor del tiempo ahorrado', 'Utiliza la calculadora sencilla de retorno de la inversión, en inglés.', 'tools/roi-calculator.html'],
+        ['Gratis', 'Revisa la web de tu negocio', 'Descubre la auditoría móvil gratuita de tu web, en inglés.', 'website-auditor.html']
+      ]
+    },
     'free-follow-up.html': {
       title: 'Your next step with customer enquiries',
       intro: 'Keep the free templates, or explore a more structured approach.',
@@ -127,7 +163,7 @@
   const section = element('section', 'izzopac-next-steps');
   section.id = 'izzopac-next-steps';
   section.setAttribute('aria-labelledby', 'izzopac-next-title');
-  section.appendChild(element('p', 'izzopac-next-eyebrow', 'CONTINUE EXPLORING'));
+  section.appendChild(element('p', 'izzopac-next-eyebrow', config.eyebrow || 'CONTINUE EXPLORING'));
   const heading = element('h2', '', config.title);
   heading.id = 'izzopac-next-title';
   section.appendChild(heading);
@@ -141,7 +177,7 @@
     const h3 = element('h3', '', title);
     card.appendChild(h3);
     card.appendChild(element('p', '', copy));
-    const link = element('a', 'izzopac-next-link', 'Explore this option');
+    const link = element('a', 'izzopac-next-link', config.action || 'Explore this option');
     link.href = url;
     link.setAttribute('aria-label', title);
     card.appendChild(link);
@@ -149,7 +185,7 @@
   }
   if (!grid.children.length) return;
   section.appendChild(grid);
-  section.appendChild(element('p', 'izzopac-next-privacy', 'No sign-in or tracking cookies are needed to browse these links. Paid products and services are always optional.'));
+  section.appendChild(element('p', 'izzopac-next-privacy', config.privacy || 'No sign-in or tracking cookies are needed to browse these links. Paid products and services are always optional.'));
   main.appendChild(section);
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';

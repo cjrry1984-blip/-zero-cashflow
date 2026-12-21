@@ -9,6 +9,7 @@ const base = 'https://cjrry1984-blip.github.io/-zero-cashflow/';
 const read = file => readFileSync(new URL(file, root), 'utf8');
 const pages = {en: 'quote-follow-up.html', es: 'quote-follow-up-es.html',
   fr: 'quote-follow-up-fr.html', nl: 'quote-follow-up-nl.html'};
+const products = {en: 'product.html', es: 'product-es.html', fr: 'product-fr.html', nl: 'product-nl.html'};
 const languages = Object.keys(pages);
 const query = values => '?' + new URLSearchParams(values);
 const campaign = variant => ({utm_source: 'facebook', utm_medium: 'organic_social',
@@ -129,6 +130,7 @@ function boot(url, {clipboard = 'success'} = {}) {
       {filename: attrs.src || page.file, timeout: 1000});
   }
   assert.deepEqual(attempts, []);
+  assertKitDestination(page);
   return {...page, attempts, copied, redirects};
 }
 function visit(url, options) {
@@ -147,6 +149,14 @@ function assertLabels(link, expected) {
   assert.deepEqual([...new URL(link.href).searchParams].sort(), Object.entries(expected).sort());
 }
 function assertPrivate(page) { assert.deepEqual(page.attempts, [], 'No storage, telemetry or network access'); }
+function assertKitDestination(page) {
+  const language = page.document.documentElement.lang;
+  const link = page.get('kit');
+  const target = new URL(link.href);
+  assert.equal(target.origin + target.pathname, base + products[language], 'Sales page follows the interface language');
+  assert.equal(target.username + target.password + target.hash, '');
+  assert.equal(link.getAttribute('hreflang'), language);
+}
 
 // Independent expectations from the existing 32 message choices in PR #26.
 const message = {
@@ -166,6 +176,8 @@ const message = {
 const keywords = {en: /quote|estimate|follow-up/i, es: /presupuesto/i, fr: /devis/i, nl: /offerte/i};
 const englishNotice = {en: /English(?:[ -]only| only)|only (?:available )?in English/i,
   es: /solo en inglés/i, fr: /uniquement en anglais/i, nl: /uitsluitend (?:in het Engels|Engelstalig)/i};
+const productNotice = {...englishNotice, es: /solo (?:en )?inglés/i,
+  fr: /uniquement en anglais|anglais uniquement/i, nl: /uitsluitend (?:in het Engels|Engelstalig|Engels)/i};
 
 for (const ui of languages) {
   test(ui + ': translated HTML, defaults and reciprocal search metadata exist before JavaScript', () => {
@@ -192,6 +204,7 @@ for (const ui of languages) {
     assert.match(page.document.querySelector('aside').textContent, englishNotice[ui]);
     assert.match(page.document.querySelector('noscript').textContent, /\S/);
     assertLabels(page.get('kit'), defaults);
+    assertKitDestination(page);
     assert.ok(read('sitemap.xml').includes('<loc>' + base + pages[ui] + '</loc>'));
   });
 
@@ -226,6 +239,7 @@ for (const ui of languages) {
         }
         assert.equal(page.document.documentElement.lang, ui, 'Message choice does not change interface language');
         assert.equal(page.document.querySelector('title').textContent, title);
+        assertKitDestination(page);
       }
       assertPrivate(page);
     });
@@ -288,7 +302,7 @@ for (const variant of [undefined, 'photo', 'freelance', 'es', 'fr', 'nl']) {
     assert.equal(page.document.documentElement.lang, expected);
     assert.equal(page.get('lang').value, expected);
     assertLabels(page.get('kit'), labels);
-    assert.equal(new URL(page.get('kit').href).pathname, '/-zero-cashflow/product.html');
+    assert.equal(new URL(page.get('kit').href).pathname, '/-zero-cashflow/' + products[expected]);
     for (const url of page.trail) {
       const target = new URL(url);
       assert.equal(target.hash, '');
@@ -369,7 +383,12 @@ test('unrecognized or duplicate variant is omitted; medium is always the existin
 });
 
 function assertCheckout(productUrl, expected) {
-  const product = read('product.html');
+  const location = new URL(productUrl);
+  const file = location.pathname.split('/').pop();
+  assert.ok(Object.values(products).includes(file), 'Checkout starts on a fixed translated sales page');
+  assert.equal(location.origin + location.pathname, base + file);
+  assert.equal(location.username + location.password + location.hash, '');
+  const product = read(file);
   const match = [...product.matchAll(/<a\b([^>]*)>/g)].map(([, raw]) => attributes(raw))
     .find(attrs => Object.hasOwn(attrs, 'data-follow-up-checkout'));
   assert.ok(match, 'Existing Follow-Up Kit checkout link remains in use');
@@ -380,7 +399,7 @@ function assertCheckout(productUrl, expected) {
   vm.runInNewContext(read('assets/activate-checkout.js'), {
     document: {readyState: 'complete', querySelector: selector =>
       selector === '[data-follow-up-checkout]' ? button : null, querySelectorAll: () => []},
-    location: new URL(productUrl), URL, URLSearchParams,
+    location, URL, URLSearchParams,
     fetch: (...args) => { attempts.push(args); throw new Error('No live checkout requests'); }
   }, {timeout: 1000});
   const checkout = new URL(button.href);
@@ -391,11 +410,13 @@ function assertCheckout(productUrl, expected) {
   assert.deepEqual(attempts, []);
 }
 
-test('product checkout continues to disclose that the paid kit is English', () => {
-  const product = read('product.html');
-  const purchase = product.match(/<aside\b[^>]*id="purchase"[^>]*>([\s\S]*?)<\/aside>/);
-  assert.ok(purchase);
-  assert.match(purchase[1].replace(/<[^>]*>/g, ''), englishNotice.en);
+test('every translated product checkout discloses that the paid kit remains English', () => {
+  for (const [language, file] of Object.entries(products)) {
+    const product = read(file);
+    const purchase = product.match(/<aside\b[^>]*id="purchase"[^>]*>([\s\S]*?)<\/aside>/);
+    assert.ok(purchase, file);
+    assert.match(purchase[1].replace(/<[^>]*>/g, ''), productNotice[language], file);
+  }
 });
 
 test('January reminder retains only its known public labels via free templates, generator and kit', () => {
