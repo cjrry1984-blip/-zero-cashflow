@@ -426,3 +426,28 @@ test('January reminder retains only its known public labels via free templates, 
   }
   assertPrivate(page);
 });
+
+test('paid and organic channels retain only approved labels across language changes and checkout', () => {
+  for (const utm_source of ['facebook','instagram','linkedin','pinterest','tiktok','youtube','threads','x','reddit']) {
+    for (const utm_medium of ['paid_social','organic_social']) {
+      for (const utm_content of ['question_a_nl','example_b_fr','question_a_en','example_b_es']) {
+        const labels = {...campaign(utm_content), utm_source, utm_medium};
+        const page = visit(pages.nl + query(labels) + '&email=private&coupon=bad&fbclid=discard');
+        assertLabels(page.get('kit'), labels);
+        assertCheckout(page.get('kit').href, labels);
+        for (const link of page.document.querySelectorAll('a[data-ui-language]')) {
+          const next = visit(link.href);
+          assertLabels(next.get('kit'), labels);
+          assertCheckout(next.get('kit').href, labels);
+        }
+      }
+    }
+  }
+});
+test('ambiguous medium and unapproved channels cannot claim paid traffic', () => {
+  for (const suffix of ['facebook&utm_medium=paid_social&utm_medium=organic_social',
+      'instagram&utm_medium=other','unknown&utm_medium=paid_social','instagram&utm_medium=paid_social&utm_source=x']) {
+    const page = visit(pages.en + '?utm_campaign=quote30&utm_source=' + suffix);
+    assertLabels(page.get('kit'), defaults);
+  }
+});
