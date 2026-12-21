@@ -16,19 +16,27 @@ async function simulate({
   key = playbookKey,
   search = '',
   page = 'website-auditor.html',
+  href = config[key].url,
+  preserveCampaign = false,
   getResponse = async () => ({ok: true, json: async () => config})
 } = {}) {
   const button = {
     dataset: {productCheckout: key},
-    href: config[key].url,
+    href,
     hidden: false,
-    getAttribute(name) { return this[name] ?? null; }
+    getAttribute(name) {
+      if (name === 'data-checkout-campaign') return preserveCampaign ? '' : null;
+      return this[name] ?? null;
+    },
+    hasAttribute(name) { return name === 'data-checkout-campaign' && preserveCampaign; }
   };
   const notice = {hidden: true, textContent: ''};
   const document = {
     readyState: 'complete',
     querySelectorAll(selector) {
-      return selector === '[data-product-checkout]' ? [button] : [];
+      if (selector === '[data-product-checkout]') return [button];
+      if (selector === '[data-pending-checkout="' + key + '"]') return [notice];
+      return [];
     },
     querySelector(selector) {
       return selector === '[data-pending-checkout="' + key + '"]' ? notice : null;
@@ -252,4 +260,239 @@ test('all checkout routes keep the 80-character label boundary and omit private 
       draft: 'PRIVATE_DRAFT', gclid: 'PRIVATE_CLICK', fbclid: 'PRIVATE_CLICK', redirect: 'https://example.test', coupon: 'PRIVATE'});
     await assertRouteLabels(route, incoming, size === 80 ? expected : defaultsFor(route), size + '-character labels');
   }
+});
+
+// Read the real storefront markup so missing guards and duplicate product links
+// cannot be hidden by a synthetic single-button fixture. Browser tests cover CSS.
+const storefrontRoutes = {
+  'index.html': [
+    {key: 'chaos_premium', source: 'izzopac_homepage', campaign: 'chaos_premium'},
+    {key: 'quickcards', source: 'izzopac_homepage', campaign: 'quickcards_shop'},
+    {key: 'website_playbook', source: 'izzopac_homepage', campaign: 'website_playbook_shop'},
+    {key: 'chaos_premium', source: 'izzopac_shop', campaign: 'chaos_premium'}
+  ],
+  'start.html': [
+    {key: 'chaos_premium', source: 'social_hub', campaign: 'chaos_premium'},
+    {key: 'website_playbook', source: 'social_hub', campaign: 'website_playbook'}
+  ]
+};
+const liveConfig = JSON.parse(readFileSync(new URL('../data/checkout-links.json', import.meta.url), 'utf8'));
+const publicProductPaths = {quickcards: '/b/4YRqo', website_playbook: '/b/xCQTj', chaos_premium: '/b/kh8iA'};
+const freePaths = {
+  'index.html': ['website-auditor.html', 'quote-follow-up.html', 'quickcards-birthday.html',
+    'chaos-button.html', 'free-follow-up.html', 'website-fix-checklist.html', 'tools/roi-calculator.html'],
+  'start.html': ['chaos-button.html', 'quickcards-birthday.html', 'website-fix-checklist.html']
+};
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const decodeHTML = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+function readStorefront(page) {
+  const html = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+  const nodes = [...html.matchAll(/<([a-z][\w-]*)\b([^>]*?)>/gi)].map(match => {
+    const attrs = Object.fromEntries([...match[2].matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)]
+      .map(attribute => [attribute[1], decodeHTML(attribute[2] ?? attribute[3] ?? attribute[4] ?? '')]));
+    const node = {
+      tagName: match[1].toLowerCase(),
+      attrs,
+      dataset: Object.fromEntries(Object.entries(attrs).filter(([key]) => key.startsWith('data-'))
+        .map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value])),
+      href: attrs.href,
+      hidden: Object.hasOwn(attrs, 'hidden'),
+      target: attrs.target,
+      rel: attrs.rel,
+      textContent: decodeHTML(html.slice(match.index + match[0].length).split('</' + match[1] + '>')[0].replace(/<[^>]*>/g, '')),
+      getAttribute(name) {
+        if (['href', 'target', 'rel'].includes(name)) return this[name] ?? null;
+        return Object.hasOwn(this.attrs, name) ? this.attrs[name] : null;
+      },
+      hasAttribute(name) { return Object.hasOwn(this.attrs, name); }
+    };
+    return node;
+  });
+  const buttons = nodes.filter(node => node.hasAttribute('data-product-checkout'));
+  const notices = nodes.filter(node => node.hasAttribute('data-pending-checkout'));
+  const otherLinks = nodes.filter(node => node.tagName === 'a' && !node.hasAttribute('data-product-checkout'));
+  const linkSnapshot = () => otherLinks.map(({href, textContent, hidden}) => ({href, textContent, hidden}));
+  const originalLinks = linkSnapshot();
+  assert.deepEqual(buttons.map(button => button.dataset.productCheckout), storefrontRoutes[page].map(route => route.key));
+  assert.deepEqual(notices.map(node => node.dataset.pendingCheckout).sort(), buttons.map(button => button.dataset.productCheckout).sort());
+  for (const [index, button] of buttons.entries()) {
+    assert.equal(button.tagName, 'a', page + ': checkout remains an anchor');
+    assert.equal(button.hidden, true, page + ': checkout starts hidden even without JavaScript');
+    assert.equal(button.hasAttribute('data-checkout-campaign'), true, page + ': link-specific campaigns are explicit');
+    assert.deepEqual(Object.fromEntries(new URL(button.href).searchParams), defaultsFor(storefrontRoutes[page][index]));
+  }
+  for (const path of freePaths[page]) assert.ok(otherLinks.some(link =>
+    new URL(link.href, 'https://izzopac.test/').pathname === '/' + path && !link.hidden), page + ': visible free route ' + path);
+  return {html, nodes, buttons, notices, otherLinks, page, assertOtherLinksUnchanged() { assert.deepEqual(linkSnapshot(), originalLinks); }};
+}
+
+function bootStorefront({page, search = '', getResponse = configurationResponse(liveConfig), readyState = 'complete', mutate} = {}) {
+  const fixture = readStorefront(page);
+  if (mutate) mutate(fixture);
+  const listeners = [];
+  const document = {
+    readyState,
+    querySelectorAll(selector) {
+      if (selector === '[data-product-checkout]') return fixture.buttons;
+      const notice = selector.match(/^\[data-pending-checkout="([^"]+)"\]$/);
+      return notice ? fixture.notices.filter(node => node.dataset.pendingCheckout === notice[1]) : [];
+    },
+    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
+    addEventListener(event, callback, options) { listeners.push({event, callback, options}); }
+  };
+  const requests = [];
+  vm.runInNewContext(source, {
+    document, location: new URL('https://izzopac.test/' + page + search), URL, URLSearchParams,
+    fetch(url, options) { requests.push({url, options}); return getResponse(); }
+  }, {filename: 'activate-checkout.js'});
+  for (const button of fixture.buttons) assert.equal(button.hidden, true, page + ': checkout remains hidden while loading');
+  return {...fixture, requests, listeners};
+}
+
+function assertStorefrontOpen(fixture, labelsFor = defaultsFor) {
+  assert.equal(fixture.requests.length, 1, 'Fetch configuration once per page, including repeated products');
+  assert.equal(fixture.requests[0].url, 'data/checkout-links.json');
+  assert.equal(fixture.requests[0].options.cache, 'no-store');
+  for (const [index, button] of fixture.buttons.entries()) {
+    const route = storefrontRoutes[fixture.page][index];
+    assert.equal(button.hidden, false);
+    assert.equal(button.target, '_blank');
+    assert.ok(button.rel.split(/\s+/).includes('noopener'));
+    assert.ok(button.rel.split(/\s+/).includes('noreferrer'));
+    const target = new URL(button.href);
+    assert.equal(target.origin, 'https://payhip.com');
+    assert.equal(target.pathname, publicProductPaths[route.key]);
+    assert.equal(target.username + target.password + target.hash, '');
+    assert.deepEqual([...target.searchParams].sort(), Object.entries(labelsFor(route)).sort());
+  }
+  for (const notice of fixture.notices) assert.equal(notice.hidden, true, 'Every notice is hidden after success');
+  fixture.assertOtherLinksUnchanged();
+}
+
+function assertStorefrontClosed(fixture) {
+  for (const button of fixture.buttons) assert.equal(button.hidden, true);
+  for (const notice of fixture.notices) {
+    assert.equal(notice.hidden, false, 'Every unavailable route has a visible notice');
+    assert.match(notice.textContent, /temporarily unavailable/i);
+  }
+  fixture.assertOtherLinksUnchanged();
+}
+
+for (const page of Object.keys(storefrontRoutes)) {
+  test(page + ' activates every real checkout with its original campaign and price text', async () => {
+    const fixture = bootStorefront({page});
+    const originalText = fixture.buttons.map(button => button.textContent);
+    await flush();
+    assertStorefrontOpen(fixture);
+    assert.deepEqual(fixture.buttons.map(button => button.textContent), originalText);
+    if (page === 'index.html') assert.equal(originalText.filter(text => text.includes('€3.49 before applicable taxes')).length, 2);
+    else {
+      assert.match(originalText[0], /€3\.49/);
+      assert.match(originalText[1], /€9/);
+      assert.ok(fixture.otherLinks.some(link => link.textContent.includes('€1.99')));
+      assert.match(fixture.html, /Prices above are before applicable taxes; Payhip shows the final total before payment/);
+    }
+  });
+
+  test(page + ' stays closed before DOM readiness and throughout a delayed configuration response', async () => {
+    let respond;
+    const pending = new Promise(resolve => { respond = resolve; });
+    const fixture = bootStorefront({page, readyState: 'loading', getResponse: () => pending});
+    assert.equal(fixture.requests.length, 0);
+    assert.equal(fixture.listeners.length, 1);
+    assert.equal(fixture.listeners[0].event, 'DOMContentLoaded');
+    assert.equal(fixture.listeners[0].options.once, true);
+    fixture.listeners[0].callback();
+    await flush();
+    for (const button of fixture.buttons) assert.equal(button.hidden, true);
+    fixture.assertOtherLinksUnchanged();
+    respond({ok: true, json: async () => liveConfig});
+    await flush();
+    assertStorefrontOpen(fixture);
+  });
+
+  test(page + ' fails closed for unavailable or malformed configuration', async () => {
+    const failures = [
+      async () => { throw Error('offline'); },
+      async () => ({ok: false, json: async () => liveConfig}),
+      async () => ({ok: true, json: async () => { throw SyntaxError('bad JSON'); }}),
+      ...[{}, null, [], 'invalid', 42].map(configurationResponse)
+    ];
+    for (const getResponse of failures) {
+      const fixture = bootStorefront({page, getResponse});
+      await flush();
+      assertStorefrontClosed(fixture);
+    }
+  });
+
+  test(page + ' isolates missing, pending and invalid products while keeping verified products usable', async () => {
+    for (const key of new Set(storefrontRoutes[page].map(route => route.key))) {
+      for (const replacement of [undefined, null, {status: 'pending', url: liveConfig[key].url},
+        {status: 'verified', url: 'https://payhip.com.example.test/b/wrong'}]) {
+        const fixture = bootStorefront({page, getResponse: configurationResponse({...liveConfig, [key]: replacement})});
+        await flush();
+        for (const button of fixture.buttons) assert.equal(button.hidden, button.dataset.productCheckout === key);
+        for (const notice of fixture.notices) assert.equal(notice.hidden, notice.dataset.pendingCheckout !== key);
+        fixture.assertOtherLinksUnchanged();
+      }
+    }
+  });
+
+  test(page + ' forwards safe incoming campaigns and removes every unrelated query and fragment', async () => {
+    const query = new URLSearchParams({...publicLabels, email: 'private@example.test', job: 'PRIVATE_JOB',
+      draft: 'PRIVATE_DRAFT', utm_term: 'PRIVATE_TERM', redirect: 'https://example.test', coupon: 'PRIVATE', gclid: 'PRIVATE', fbclid: 'PRIVATE'});
+    const dirtyConfig = Object.fromEntries(Object.entries(liveConfig).map(([key, entry]) => [key, {
+      ...entry, url: entry.url + '?email=PRIVATE&coupon=PRIVATE&redirect=https%3A%2F%2Fexample.test&utm_content=PRIVATE#PRIVATE'
+    }]));
+    const fixture = bootStorefront({page, search: '?' + query + '#PRIVATE', getResponse: configurationResponse(dirtyConfig)});
+    await flush();
+    assertStorefrontOpen(fixture, () => publicLabels);
+  });
+
+  test(page + ' rejects duplicate campaign fields individually without discarding other valid labels', async () => {
+    for (const key of Object.keys(publicLabels)) for (const duplicate of ['second', '', publicLabels[key], 'private@example.test']) {
+      const incoming = new URLSearchParams(publicLabels);
+      incoming.append(key, duplicate);
+      const fixture = bootStorefront({page, search: '?' + incoming});
+      await flush();
+      assertStorefrontOpen(fixture, route => {
+        const expected = {...publicLabels};
+        if (key === 'utm_content') delete expected[key];
+        else expected[key] = defaultsFor(route)[key];
+        return expected;
+      });
+    }
+  });
+
+  test(page + ' applies the 80-character limit and rejects unsafe campaign labels', async () => {
+    for (const value of ['A'.repeat(80), 'A'.repeat(81), '', 'two words', 'private@example.test', 'a/b', '<script>', 'café']) {
+      const labels = Object.fromEntries(Object.keys(publicLabels).map(key => [key, value]));
+      const fixture = bootStorefront({page, search: '?' + new URLSearchParams(labels)});
+      await flush();
+      assertStorefrontOpen(fixture, value === 'A'.repeat(80) ? () => labels : defaultsFor);
+    }
+  });
+
+  test(page + ' validates link-specific defaults and never copies arbitrary static query data', async () => {
+    const fixture = bootStorefront({page, mutate({buttons}) {
+      for (const button of buttons) {
+        const target = new URL(button.href);
+        target.search = '?utm_source=bad%40example.test&utm_medium=two+words&utm_campaign=first&utm_campaign=second&utm_content=bad%2Fcontent&email=PRIVATE&redirect=PRIVATE';
+        target.hash = 'PRIVATE';
+        button.href = target.href;
+      }
+    }});
+    await flush();
+    assertStorefrontOpen(fixture, route => {
+      const existing = routes.find(([key]) => key === route.key);
+      return {utm_source: existing[1], utm_medium: 'website', utm_campaign: existing[2]};
+    });
+  });
+}
+
+test('existing product routes do not opt into different static campaign defaults', async () => {
+  assertOpenCheckout(await simulate({key: 'chaos_premium', href: config.chaos_premium.url + '?utm_source=chaos_free&utm_campaign=old'}), 'chaos_premium', {
+    utm_source: 'izzopac_chaos', utm_medium: 'website', utm_campaign: 'chaos_premium'
+  });
 });
