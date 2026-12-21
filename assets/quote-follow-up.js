@@ -6,12 +6,16 @@ const pages={en:'quote-follow-up.html',es:'quote-follow-up-es.html',fr:'quote-fo
 const params=new URLSearchParams(location.search);
 const single=key=>{const values=params.getAll(key);return values.length===1?values[0]:''};
 const variant=single('utm_content');
-const campaign=single('utm_campaign')==='quote30' && single('utm_source')==='facebook';
+const source=single('utm_source');
+const medium=single('utm_medium');
+const social=['facebook','instagram','linkedin','pinterest','tiktok','youtube','threads','x','reddit'].includes(source);
+const campaign=single('utm_campaign')==='quote30' && social && params.getAll('utm_medium').length<=1
+ && (['paid_social','organic_social'].includes(medium) || source==='facebook');
 function tagCampaign(url){
  if(campaign){
-  url.searchParams.set('utm_source','facebook');url.searchParams.set('utm_medium','organic_social');
+  url.searchParams.set('utm_source',source);url.searchParams.set('utm_medium',medium==='paid_social'?'paid_social':'organic_social');
   url.searchParams.set('utm_campaign','quote30');
-  if(['photo','freelance','es','nl','fr','january_reply'].includes(variant))url.searchParams.set('utm_content',variant);
+  if(['photo','freelance','es','nl','fr','january_reply'].includes(variant) || /^(question_a|example_b)_(en|nl|fr|es)$/.test(variant))url.searchParams.set('utm_content',variant);
  }
  return url;
 }
