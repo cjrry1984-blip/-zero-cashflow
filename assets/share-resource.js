@@ -17,10 +17,10 @@
       try {
         if (typeof navigator.share === 'function') {
           await navigator.share({title, text: message, url});
-          if (status) status.textContent = 'Share dialog closed.';
+          if (status) status.textContent = button.getAttribute('data-closed') || 'Share dialog closed.';
         } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           await navigator.clipboard.writeText(url);
-          if (status) status.textContent = 'Share link copied.';
+          if (status) status.textContent = button.getAttribute('data-copied') || 'Share link copied.';
         } else if (container) {
           let field = container.querySelector('[data-share-fallback]');
           if (!field) {
@@ -34,11 +34,11 @@
           field.value = url;
           field.focus();
           field.select();
-          if (status) status.textContent = 'Copy the selected link.';
+          if (status) status.textContent = button.getAttribute('data-manual') || 'Copy the selected link.';
         }
       } catch (error) {
         if (error && error.name === 'AbortError') return;
-        if (status) status.textContent = 'Sharing failed. Copy the page address instead.';
+        if (status) status.textContent = (button.getAttribute('data-error') || 'Copy this link') + ' ' + url;
       }
     });
   });
