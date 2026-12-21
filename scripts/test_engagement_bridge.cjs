@@ -98,8 +98,10 @@ test('free samples load both private JS and optional style; no third parties',()
 });
 test('product price and checkout are first on mobile and retain original safe checkout route',()=>{
  const product=fs.readFileSync(path.join(ROOT,'product.html'),'utf8');
- assert.match(product,/@media\(max-width:720px\)\{\.product-layout\{display:flex;flex-direction:column;/);
- assert.match(product, /\.product-box\{order:-1/);
+ assert.match(product, /href="assets\/product\.css"/);
+ const productCss=fs.readFileSync(path.join(ROOT,'assets/product.css'),'utf8');
+ assert.match(productCss,/@media\(max-width:720px\)\{\.product-layout\{display:flex;flex-direction:column;/);
+ assert.match(productCss, /\.product-box\{order:-1/);
  assert.match(product,/<aside class="product-box" id="purchase">/);
  assert.match(product,/href="#purchase"/);
  assert.equal(product.split('data-follow-up-checkout').length-1,1);
