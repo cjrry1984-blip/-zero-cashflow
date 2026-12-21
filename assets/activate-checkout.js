@@ -5,22 +5,27 @@
 (() => {
   'use strict';
   // Campaign labels only: no visitor identifiers, cookies, fingerprinting or tracking calls.
-  function taggedCheckout(url, key) {
+  function taggedCheckout(url, key, campaignHref) {
     const valid = validUrl(url);
     if (!valid) return null;
     const target = new URL(valid);
     const incoming = new URLSearchParams(location.search);
-    const safeLabel = key => {
-      const values = incoming.getAll(key);
+    const defaults = new URLSearchParams(validUrl(campaignHref) ? new URL(campaignHref).search : '');
+    const safeLabel = (params, key) => {
+      const values = params.getAll(key);
       return values.length === 1 && /^[a-zA-Z0-9_-]{1,80}$/.test(values[0]) ? values[0] : null;
     };
+    const label = name => safeLabel(incoming, name) || safeLabel(defaults, name);
+    // Rebuild only allowlisted campaign fields, never config queries or fragments.
+    target.search = '';
+    target.hash = '';
     const fromChecklist = key === 'website_playbook' && location.pathname.endsWith('/website-fix-checklist.html');
     const defaultSource = fromChecklist ? 'free_checklist' : key === 'followup_kit' ? 'izzopac_followup' : key === 'quickcards' ? 'izzopac_quickcards' : key === 'chaos_premium' ? 'izzopac_chaos' : 'izzopac_auditor';
-    target.searchParams.set('utm_source', safeLabel('utm_source') || defaultSource);
-    target.searchParams.set('utm_medium', safeLabel('utm_medium') || 'website');
-    target.searchParams.set('utm_campaign', safeLabel('utm_campaign') || (fromChecklist ? 'checklist_to_playbook' :
+    target.searchParams.set('utm_source', label('utm_source') || defaultSource);
+    target.searchParams.set('utm_medium', label('utm_medium') || 'website');
+    target.searchParams.set('utm_campaign', label('utm_campaign') || (fromChecklist ? 'checklist_to_playbook' :
       (key === 'quickcards' ? 'quickcards' : key === 'chaos_premium' ? 'chaos_premium' : key === 'followup_kit' ? 'followup_kit' : 'free_website_audit')));
-    const variant = safeLabel('utm_content');
+    const variant = label('utm_content');
     if (variant) target.searchParams.set('utm_content', variant);
     return target.href;
   }
@@ -41,8 +46,10 @@
     const links = [...document.querySelectorAll('[data-product-checkout]')];
     if (!links.length) return;
     const setNotice = (key, message) => {
-      const node = document.querySelector('[data-pending-checkout="' + key + '"]');
-      if (node) { node.textContent = message; node.hidden = false; }
+      for (const node of document.querySelectorAll('[data-pending-checkout="' + key + '"]')) {
+        node.textContent = message;
+        node.hidden = false;
+      }
     };
     // Only a verified configuration may expose a purchase link.
     // Keep pending products unavailable while loading and on network errors.
@@ -55,20 +62,21 @@
         const key = link.dataset.productCheckout;
         const entry = config[key];
         const next = entry?.status === 'verified' ? validUrl(entry.url) : null;
-        const current = validUrl(link.getAttribute('href'));
         if (next) {
-          link.href = taggedCheckout(next, key);
+          // Opt in per link so existing product-page attribution stays unchanged.
+          const campaignHref = link.getAttribute('data-checkout-campaign') !== null ? link.getAttribute('href') : null;
+          link.href = taggedCheckout(next, key, campaignHref);
           link.hidden = false;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          const pending = document.querySelector('[data-pending-checkout="' + key + '"]');
-          if (pending) pending.hidden = true;
+          for (const pending of document.querySelectorAll('[data-pending-checkout="' + key + '"]')) {
+            pending.hidden = true;
+          }
         } else {
           // Explicitly pending or invalid configuration: do not offer a checkout.
           link.hidden = true;
           setNotice(key, 'Checkout is temporarily unavailable. Please contact support.');
         }
-        if (!current && !next) link.hidden = true;
       }
     } catch {
       for (const link of links) {

@@ -19,6 +19,8 @@ jobs:
       - name: Validator regressions (normal and optimized Python)
         run: python -m unittest discover -s tests -p test_validate_data.py -v
       - run: python scripts/check_sales_pages.py
+      - name: Checkout markup regressions
+        run: python -m unittest discover -s tests -p test_check_sales_pages.py -v
       - run: python scripts/check_chaos_button.py
       - run: node scripts/test_checkout_route.mjs
       - run: node --test scripts/test_quote_follow_up.mjs
@@ -42,3 +44,5 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/test_product_i18n_browser.cjs
+      - name: Homepage and starter checkout browser regressions
+        run: node scripts/test_home_checkout_browser.cjs

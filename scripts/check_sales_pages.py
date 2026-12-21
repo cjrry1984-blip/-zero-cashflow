@@ -3,9 +3,10 @@
 import json
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 ACTIVATION_SCRIPT = "assets/activate-checkout.js"
@@ -13,6 +14,31 @@ REQUIRED = {
     "quickcards.html": "quickcards",
     "website-auditor.html": "website_playbook",
     "chaos-button.html": "chaos_premium",
+}
+# Keep each placement: the homepage has two separate Chaos Premium links.
+STOREFRONT_CHECKOUTS = {
+    "index.html": (
+        ("chaos_premium", "izzopac_homepage", "chaos_premium"),
+        ("quickcards", "izzopac_homepage", "quickcards_shop"),
+        ("website_playbook", "izzopac_homepage", "website_playbook_shop"),
+        ("chaos_premium", "izzopac_shop", "chaos_premium"),
+    ),
+    "start.html": (
+        ("chaos_premium", "social_hub", "chaos_premium"),
+        ("website_playbook", "social_hub", "website_playbook"),
+    ),
+}
+STOREFRONT_FREE_LINKS = {
+    "index.html": (
+        "website-auditor.html", "quote-follow-up.html", "quickcards-birthday.html",
+        "chaos-button.html", "free-follow-up.html", "website-fix-checklist.html",
+        "quickcards-christmas.html", "quickcards-new-year.html", "tools/roi-calculator.html",
+    ),
+    "start.html": ("chaos-button.html", "quickcards-birthday.html", "website-fix-checklist.html"),
+}
+STOREFRONT_PRICES = {
+    "index.html": {"€29": 2, "€3.49": 2, "€19": 1},
+    "start.html": {"€3.49": 1, "€1.99": 1, "€9": 1},
 }
 SEASONAL_CAMPAIGNS = {"christmas": "quickcards_christmas", "new-year": "quickcards_new_year"}
 SEASONAL_OCCASIONS = tuple(SEASONAL_CAMPAIGNS)
@@ -45,47 +71,94 @@ def load_checkout_config():
 
 def payhip_product_path(value):
     if isinstance(value, str):
-        parsed = urlsplit(value)
+        try:
+            parsed = urlsplit(value)
+        except ValueError:
+            return None
         if (parsed.scheme == "https" and parsed.netloc == "payhip.com"
                 and re.fullmatch(r"/b/[A-Za-z0-9_-]+/?", parsed.path)):
             return parsed.path.rstrip("/")
     return None
 
 
-def check_checkout_page(page, key, config):
-    entry = config.get(key)
-    if not isinstance(entry, dict) or entry.get("status") not in ("pending", "verified"):
-        raise SystemExit(f"{page}: invalid checkout state for {key}")
-    configured_path = payhip_product_path(entry.get("url"))
-    if entry["status"] == "verified" and not configured_path:
-        raise SystemExit(f"{page}: invalid verified Payhip URL for {key}")
-    if entry["status"] == "pending" and entry.get("url") not in (None, ""):
-        raise SystemExit(f"{page}: unverified checkout URL must remain empty for {key}")
+def check_checkout_page(page, keys, config):
+    keys = (keys,) if isinstance(keys, str) else tuple(keys)
+    expected = Counter(keys)
+    if not isinstance(config, dict):
+        raise SystemExit(f"{page}: checkout configuration must be an object")
+    configured_paths = {}
+    for key in expected:
+        entry = config.get(key)
+        if not isinstance(entry, dict) or entry.get("status") not in ("pending", "verified"):
+            raise SystemExit(f"{page}: invalid checkout state for {key}")
+        configured_paths[key] = payhip_product_path(entry.get("url"))
+        if entry["status"] == "verified" and not configured_paths[key]:
+            raise SystemExit(f"{page}: invalid verified Payhip URL for {key}")
+        if entry["status"] == "pending" and entry.get("url") not in (None, ""):
+            raise SystemExit(f"{page}: unverified checkout URL must remain empty for {key}")
 
     tags = read_tags(page)
     buttons = [(tag, attrs) for tag, attrs in tags if "data-product-checkout" in attrs]
-    if len(buttons) != 1:
-        raise SystemExit(f"{page}: expected one guarded checkout for {key}")
-    tag, button = buttons[0]
-    if tag != "a" or button["data-product-checkout"] != key or "hidden" not in button:
-        raise SystemExit(f"{page}: checkout for {key} must be a hidden link")
-    if button.get("href") not in (None, "", "#"):
-        button_path = payhip_product_path(button["href"])
-        if not button_path or (configured_path and button_path != configured_path):
-            raise SystemExit(f"{page}: checkout link must match the configured Payhip product")
+    if Counter(attrs["data-product-checkout"] for _, attrs in buttons) != expected:
+        raise SystemExit(f"{page}: expected guarded checkout counts {dict(expected)}")
+    for tag, button in buttons:
+        key = button["data-product-checkout"]
+        if tag != "a" or "hidden" not in button:
+            raise SystemExit(f"{page}: checkout for {key} must be a hidden link")
+        if button.get("href") not in (None, "", "#"):
+            button_path = payhip_product_path(button["href"])
+            configured_path = configured_paths[key]
+            if not button_path or (configured_path and button_path != configured_path):
+                raise SystemExit(f"{page}: checkout link must match the configured Payhip product")
 
     for tag, attrs in tags:
-        if tag == "a" and attrs is not button:
+        if tag == "a" and "data-product-checkout" not in attrs:
             link = urlsplit(attrs.get("href") or "")
-            if (link.hostname in ("payhip.com", "www.payhip.com")
-                    and (link.path.startswith("/b/") or link.path.rstrip("/") == "/buy")):
+            if ((link.hostname or "").rstrip(".") in ("payhip.com", "www.payhip.com")
+                    and (unquote(link.path).startswith("/b/") or unquote(link.path).rstrip("/") == "/buy")):
                 raise SystemExit(f"{page}: unguarded Payhip purchase link")
 
-    notices = [attrs for _, attrs in tags if attrs.get("data-pending-checkout") == key]
-    if len(notices) != 1 or "hidden" not in notices[0]:
-        raise SystemExit(f"{page}: missing hidden fallback notice for {key}")
-    if not any(tag == "script" and attrs.get("src") == ACTIVATION_SCRIPT for tag, attrs in tags):
-        raise SystemExit(f"{page}: missing checkout activation script")
+    notices = [attrs for _, attrs in tags if "data-pending-checkout" in attrs]
+    if (Counter(attrs["data-pending-checkout"] for attrs in notices) != expected
+            or any("hidden" not in attrs for attrs in notices)):
+        raise SystemExit(f"{page}: missing hidden fallback notice for each checkout")
+    scripts = [attrs for tag, attrs in tags if tag == "script" and attrs.get("src") == ACTIVATION_SCRIPT]
+    if len(scripts) != 1 or "defer" not in scripts[0]:
+        raise SystemExit(f"{page}: expected one deferred checkout activation script")
+
+
+def check_storefront_checkouts(page, config):
+    """Protect all six entry-page purchases without blocking their free alternatives."""
+    routes = STOREFRONT_CHECKOUTS[page]
+    check_checkout_page(page, [key for key, _, _ in routes], config)
+    tags = read_tags(page)
+    actual = []
+    for _, attrs in tags:
+        if "data-product-checkout" in attrs:
+            query = parse_qs(urlsplit(attrs.get("href") or "").query, keep_blank_values=True)
+            if ("data-checkout-campaign" not in attrs
+                    or set(query) != {"utm_source", "utm_medium", "utm_campaign"}
+                    or any(len(values) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", values[0])
+                           for values in query.values())
+                    or query.get("utm_medium") != ["website"]):
+                raise SystemExit(f"{page}: checkout must preserve safe placement campaign defaults")
+            actual.append((attrs["data-product-checkout"], query["utm_source"][0], query["utm_campaign"][0]))
+        if "data-pending-checkout" in attrs and attrs.get("role") != "status":
+            raise SystemExit(f"{page}: checkout fallback must have role=status")
+    if Counter(actual) != Counter(routes):
+        raise SystemExit(f"{page}: checkout placement campaign defaults changed")
+    for destination in STOREFRONT_FREE_LINKS[page]:
+        free = [attrs for tag, attrs in tags if tag == "a"
+                and urlsplit(attrs.get("href") or "").path == destination
+                and not urlsplit(attrs.get("href") or "").netloc
+                and not urlsplit(attrs.get("href") or "").scheme
+                and "hidden" not in attrs and "data-product-checkout" not in attrs
+                and attrs.get("aria-hidden") != "true" and attrs.get("aria-disabled") != "true"]
+        if not free:
+            raise SystemExit(f"{page}: free alternative must remain available: {destination}")
+    content = (ROOT / page).read_text(encoding="utf-8")
+    if Counter(re.findall(r"€\d+(?:\.\d{2})?", content)) != Counter(STOREFRONT_PRICES[page]):
+        raise SystemExit(f"{page}: displayed prices changed")
 
 
 def local_links(page, target):
@@ -249,7 +322,7 @@ def main():
     landings = [f"quickcards-{name}.html" for name in OCCASIONS]
     checklist = "photography-website-checklist.html"
     files = [
-        "index.html", "sitemap.xml", "privacy.html", "contact.html", "updates.html",
+        *STOREFRONT_CHECKOUTS, "sitemap.xml", "privacy.html", "contact.html", "updates.html",
         ACTIVATION_SCRIPT, "data/checkout-links.json", checklist, *REQUIRED, *landings,
     ]
     for page in files:
@@ -257,6 +330,8 @@ def main():
             raise SystemExit(f"Missing storefront file: {page}")
 
     config = load_checkout_config()
+    for page in STOREFRONT_CHECKOUTS:
+        check_storefront_checkouts(page, config)
     sitemap = check_sitemap()
     check_crawl_discovery(sitemap)
     for page, key in REQUIRED.items():
@@ -362,7 +437,7 @@ def main():
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
     check_checkout_page("website-fix-checklist.html", "website_playbook", config)
-    print(f"Sales pages checked: 4 guarded checkouts, {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
+    print(f"Sales pages checked: 10 guarded checkouts (including 4 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
 
 
 if __name__ == "__main__":
