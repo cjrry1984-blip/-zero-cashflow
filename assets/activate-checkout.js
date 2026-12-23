@@ -4,6 +4,12 @@
  */
 (() => {
   'use strict';
+  const routeDefaults = new Map([
+    ['quickcards', ['izzopac_quickcards', 'quickcards']],
+    ['followup_kit', ['izzopac_followup', 'followup_kit']],
+    ['chaos_premium', ['izzopac_chaos', 'chaos_premium']],
+    ['review_referral_kit', ['izzopac_homepage', 'review_referral_kit']]
+  ]);
   // Campaign labels only: no visitor identifiers, cookies, fingerprinting or tracking calls.
   function taggedCheckout(url, key, campaignHref) {
     const valid = validUrl(url);
@@ -20,11 +26,12 @@
     target.search = '';
     target.hash = '';
     const fromChecklist = key === 'website_playbook' && location.pathname.endsWith('/website-fix-checklist.html');
-    const defaultSource = fromChecklist ? 'free_checklist' : key === 'followup_kit' ? 'izzopac_followup' : key === 'quickcards' ? 'izzopac_quickcards' : key === 'chaos_premium' ? 'izzopac_chaos' : 'izzopac_auditor';
+    const [defaultSource, defaultCampaign] = fromChecklist
+      ? ['free_checklist', 'checklist_to_playbook']
+      : routeDefaults.get(key) || ['izzopac_auditor', 'free_website_audit'];
     target.searchParams.set('utm_source', label('utm_source') || defaultSource);
     target.searchParams.set('utm_medium', label('utm_medium') || 'website');
-    target.searchParams.set('utm_campaign', label('utm_campaign') || (fromChecklist ? 'checklist_to_playbook' :
-      (key === 'quickcards' ? 'quickcards' : key === 'chaos_premium' ? 'chaos_premium' : key === 'followup_kit' ? 'followup_kit' : 'free_website_audit')));
+    target.searchParams.set('utm_campaign', label('utm_campaign') || defaultCampaign);
     const variant = label('utm_content');
     if (variant) target.searchParams.set('utm_content', variant);
     return target.href;

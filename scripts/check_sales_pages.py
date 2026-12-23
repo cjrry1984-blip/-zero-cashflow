@@ -21,6 +21,7 @@ STOREFRONT_CHECKOUTS = {
         ("chaos_premium", "izzopac_homepage", "chaos_premium"),
         ("quickcards", "izzopac_homepage", "quickcards_shop"),
         ("website_playbook", "izzopac_homepage", "website_playbook_shop"),
+        ("review_referral_kit", "izzopac_homepage", "review_referral_kit"),
         ("chaos_premium", "izzopac_shop", "chaos_premium"),
     ),
     "start.html": (
@@ -37,7 +38,7 @@ STOREFRONT_FREE_LINKS = {
     "start.html": ("chaos-button.html", "quickcards-birthday.html", "website-fix-checklist.html"),
 }
 STOREFRONT_PRICES = {
-    "index.html": {"€29": 2, "€3.49": 2, "€19": 1},
+    "index.html": {"€29": 2, "€3.49": 2, "€19": 1, "€12.99": 1, "€15.72": 1},
     "start.html": {"€3.49": 1, "€1.99": 1, "€9": 1},
 }
 SEASONAL_CAMPAIGNS = {"christmas": "quickcards_christmas", "new-year": "quickcards_new_year"}
@@ -128,7 +129,7 @@ def check_checkout_page(page, keys, config):
 
 
 def check_storefront_checkouts(page, config):
-    """Protect all six entry-page purchases without blocking their free alternatives."""
+    """Protect entry-page purchases without blocking their free alternatives."""
     routes = STOREFRONT_CHECKOUTS[page]
     check_checkout_page(page, [key for key, _, _ in routes], config)
     tags = read_tags(page)
@@ -437,7 +438,7 @@ def main():
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
     check_checkout_page("website-fix-checklist.html", "website_playbook", config)
-    print(f"Sales pages checked: 10 guarded checkouts (including 4 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
+    print(f"Sales pages checked: 11 guarded checkouts (including 5 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
 
 
 if __name__ == "__main__":

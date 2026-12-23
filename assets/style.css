@@ -32,3 +32,12 @@ h1{font-size:clamp(3.2rem,8vw,7rem);line-height:.98;letter-spacing:-.07em;margin
   .hero{padding:53px 20px 53px}
   .hero h1{font-size:clamp(2.6rem,11vw,4.2rem)}
 }
+
+/* Pair the two client kits in the shop, keeping the other guide grids unchanged. */
+@media(min-width:561px){#shop .guide-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
+#shop .guide-grid h3{margin:0 0 10px}
+#shop .guide-grid a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-underline-offset:4px}
+#review-referral-kit{scroll-margin-top:150px}
+#review-referral-kit img{float:right;width:clamp(96px,28%,160px);height:auto;margin:0 0 12px 16px;border-radius:8px}
+#review-referral-kit .kit-price{clear:both;color:var(--text);font-size:.92rem;margin:10px 0 4px}
+@media(min-width:561px) and (max-width:850px), (max-width:370px){#review-referral-kit img{float:none;margin:0 0 10px;width:120px}}
