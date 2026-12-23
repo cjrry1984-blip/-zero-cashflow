@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import worker,{digest,configuredProductKeys} from '../worker.mjs';
 function setup(){
  const db=new DatabaseSync(':memory:'); db.exec(readFileSync(new URL('../migrations/0001_sales.sql',import.meta.url),'utf8'));
- const env={PAYHIP_API_KEY:'fake-test-key',WEBHOOK_TOKEN:'fake-webhook-token',REPORT_TOKEN:'fake-report-token',ADMIN_TOKEN:'fake-admin-token',PRODUCT_KEYS:'Q6StN,4YRqo,xCQTj,kh8iA',DB:{prepare(sql){let args=[];return {bind(...a){args=a;return this;},async run(){const r=db.prepare(sql).run(...args);return {meta:{changes:Number(r.changes)}};},async first(){return db.prepare(sql).get(...args)??null;},async all(){return {results:db.prepare(sql).all(...args)};}};}}};return {env,db};
+ const env={PAYHIP_API_KEY:'fake-test-key',WEBHOOK_TOKEN:'fake-webhook-token',REPORT_TOKEN:'fake-report-token',ADMIN_TOKEN:'fake-admin-token',PRODUCT_KEYS:'Q6StN,4YRqo,xCQTj,kh8iA,XSCjA',DB:{prepare(sql){let args=[];return {bind(...a){args=a;return this;},async run(){const r=db.prepare(sql).run(...args);return {meta:{changes:Number(r.changes)}};},async first(){return db.prepare(sql).get(...args)??null;},async all(){return {results:db.prepare(sql).all(...args)};}};}}};return {env,db};
 }
 const now=Math.floor(Date.now()/1000);
 async function payload(overrides={}){return {id:'synthetic-1',type:'paid',date:now-4*86400,price:1799,currency:'USD',email:'test@example.com',unconsented_from_emails:false,items:[{product_key:'Q6StN'}],signature:await digest('fake-test-key'),...overrides};}
@@ -67,7 +67,7 @@ test('private scheduled report is persisted once per day without customer data',
  assert.equal(JSON.parse(rows[0].report_json).followups_due,1);
 });
 
-test('all four storefront keys match and mixed baskets are counted once',async()=>{
+test('all five storefront keys match and mixed baskets are counted once',async()=>{
  const {env,db}=setup();
  const keys=configuredProductKeys(env);
  const checkout=JSON.parse(readFileSync(new URL('../../data/checkout-links.json',import.meta.url),'utf8'));
@@ -82,15 +82,15 @@ test('all four storefront keys match and mixed baskets are counted once',async()
  assert.equal((await (await worker.fetch(post(basket),env)).json()).status,'recorded');
  assert.equal((await (await worker.fetch(post(basket),env)).json()).status,'duplicate');
  assert.equal((await (await worker.fetch(post(await payload({id:'outside',items:[{product_key:'untracked'}]})),env)).json()).status,'ignored');
- assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE type='paid'").get().n,5);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM events WHERE type='paid'").get().n,6);
  const partial={...basket,type:'refunded',date_refunded:date,amount_refunded:200};
  assert.equal((await (await worker.fetch(post(partial),env)).json()).status,'recorded');
  assert.equal((await (await worker.fetch(post(partial),env)).json()).status,'duplicate');
  assert.equal((await (await worker.fetch(post({...partial,date_refunded:date+1,amount_refunded:100}),env)).json()).status,'recorded');
  const report=await (await worker.fetch(admin('/report','fake-report-token'),env)).json();
- assert.equal(report.totals.find(x=>x.type==='paid').amount_minor,1399);
+ assert.equal(report.totals.find(x=>x.type==='paid').amount_minor,1499);
  assert.equal(report.totals.find(x=>x.type==='refunded').amount_minor,300);
- assert.equal(report.totals.find(x=>x.type==='paid').events,5);
+ assert.equal(report.totals.find(x=>x.type==='paid').events,6);
  assert.ok(!JSON.stringify(report).includes('test@example.com'));
  assert.ok(!JSON.stringify(report).includes('mixed'));
  const queue=await (await worker.fetch(admin('/followups'),env)).json();
