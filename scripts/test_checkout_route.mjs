@@ -7,6 +7,7 @@ const source = readFileSync(new URL('../assets/activate-checkout.js', import.met
 const config = {
   quickcards: {status: 'verified', url: 'https://payhip.com/b/fixture-cards'},
   website_playbook: {status: 'verified', url: 'https://payhip.com/b/fixture-playbook'},
+  review_referral_kit: {status: 'verified', url: 'https://payhip.com/b/fixture-referrals'},
   chaos_premium: {status: 'verified', url: 'https://payhip.com/b/fixture-chaos'}
 };
 const playbookKey = 'website_playbook';
@@ -78,6 +79,7 @@ function assertOpenCheckout({button, notice}, key, labels) {
 }
 
 const routes = [
+  ['review_referral_kit', 'izzopac_homepage', 'review_referral_kit'],
   ['quickcards', 'izzopac_quickcards', 'quickcards'],
   [playbookKey, 'izzopac_auditor', 'free_website_audit'],
   ['chaos_premium', 'izzopac_chaos', 'chaos_premium']
@@ -202,6 +204,7 @@ test('checklist uses guarded route and preserves its own default attribution', a
 const allCheckoutRoutes = [
   ...['product.html', 'product-nl.html', 'product-fr.html', 'product-es.html'].map(page =>
     ({page, key: 'followup_kit', source: 'izzopac_followup', campaign: 'followup_kit'})),
+  {page: 'index.html', key: 'review_referral_kit', source: 'izzopac_homepage', campaign: 'review_referral_kit'},
   {page: 'quickcards.html', key: 'quickcards', source: 'izzopac_quickcards', campaign: 'quickcards'},
   {page: 'chaos-button.html', key: 'chaos_premium', source: 'izzopac_chaos', campaign: 'chaos_premium'},
   {page: 'website-auditor.html', key: 'website_playbook', source: 'izzopac_auditor', campaign: 'free_website_audit'},
@@ -269,6 +272,7 @@ const storefrontRoutes = {
     {key: 'chaos_premium', source: 'izzopac_homepage', campaign: 'chaos_premium'},
     {key: 'quickcards', source: 'izzopac_homepage', campaign: 'quickcards_shop'},
     {key: 'website_playbook', source: 'izzopac_homepage', campaign: 'website_playbook_shop'},
+    {key: 'review_referral_kit', source: 'izzopac_homepage', campaign: 'review_referral_kit'},
     {key: 'chaos_premium', source: 'izzopac_shop', campaign: 'chaos_premium'}
   ],
   'start.html': [
@@ -277,7 +281,7 @@ const storefrontRoutes = {
   ]
 };
 const liveConfig = JSON.parse(readFileSync(new URL('../data/checkout-links.json', import.meta.url), 'utf8'));
-const publicProductPaths = {quickcards: '/b/4YRqo', website_playbook: '/b/xCQTj', chaos_premium: '/b/kh8iA'};
+const publicProductPaths = {quickcards: '/b/4YRqo', website_playbook: '/b/xCQTj', chaos_premium: '/b/kh8iA', review_referral_kit: '/b/XSCjA'};
 const freePaths = {
   'index.html': ['website-auditor.html', 'quote-follow-up.html', 'quickcards-birthday.html',
     'chaos-button.html', 'free-follow-up.html', 'website-fix-checklist.html', 'tools/roi-calculator.html'],

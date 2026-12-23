@@ -21,6 +21,7 @@ const specs = [
       ['chaos_premium', 'kh8iA', 'izzopac_homepage', 'chaos_premium'],
       ['quickcards', '4YRqo', 'izzopac_homepage', 'quickcards_shop'],
       ['website_playbook', 'xCQTj', 'izzopac_homepage', 'website_playbook_shop'],
+      ['review_referral_kit', 'XSCjA', 'izzopac_homepage', 'review_referral_kit'],
       ['chaos_premium', 'kh8iA', 'izzopac_shop', 'chaos_premium']
     ],
     free: [
@@ -34,7 +35,7 @@ const specs = [
       'quickcards-new-year.html',
       'tools/roi-calculator.html?utm_source=homepage'
     ],
-    prices: ['€29', '€29', '€3.49', '€19', '€3.49']
+    prices: ['€29', '€29', '€3.49', '€19', '€12.99', '€15.72', '€3.49']
   },
   {
     file: 'start.html',
@@ -51,7 +52,7 @@ const specs = [
   }
 ];
 const campaign = {utm_source: 'facebook', utm_medium: 'paid_social', utm_campaign: 'quote30', utm_content: 'question_a_fr'};
-const mime = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml'};
+const mime = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml'};
 const results = [];
 let browser, server, origin;
 
@@ -191,6 +192,15 @@ const allKeys = spec => [...new Set(spec.routes.map(route => route[0]))];
         await page.goto(origin + basePath + spec.file, {waitUntil: 'domcontentloaded'});
         await ready(page, []);
         await assertState(page, spec);
+        if (spec.file === 'index.html') {
+          const card = page.locator('#shop #review-referral-kit');
+          await card.scrollIntoViewIfNeeded();
+          await card.locator('img').evaluate(img => img.decode());
+          assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth), 'kit fits the shop column');
+          const link = card.locator('a[data-product-checkout="review_referral_kit"]');
+          assert.ok((await link.boundingBox()).height >= 44, 'kit link has a usable tap target');
+          await link.click({trial: true});
+        }
       });
     }
     await check(`${spec.file}: safe incoming campaigns override each placement`, {}, async page => {

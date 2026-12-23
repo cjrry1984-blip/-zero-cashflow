@@ -47,7 +47,7 @@ Run `python scripts/validate_data.py` to validate both the tool directory and re
 
 ## Izzopac Payhip sales automation
 
-The static storefront links to four Payhip products. The receiver source now supports all four through PRODUCT_KEYS; the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
+The storefront links to five Payhip products. The receiver currently covers the original four through PRODUCT_KEYS. Sales automation for the Review & Referral Kit is unverified. In addition, the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
 
 ## Optional product updates
 
@@ -62,8 +62,11 @@ The [QuickCards](quickcards.html), [Website Auditor](website-auditor.html) and [
 | QuickCards | €1.99 | Offline card designer, 24 printable cards (12 A4 pages) and 40 example messages |
 | Website Fix Playbook | €9 | Nine-page DIY website workbook |
 | Chaos Button Premium | €3.49 | Offline party game with 252 questions across six modes |
+| AI Review & Referral Kit | €12.99 | English ZIP with 30 messages, 12 optional prompts and an Excel tracker for 200 deliveries |
 
-[Checkout configuration](data/checkout-links.json) records successful 100% coupon orders on 13 November 2026 for all three products, including delivery email and download integrity checks. The configuration records paid-payment testing as outstanding.
+The [homepage shop](index.html#review-referral-kit) links to [AI Review & Referral Kit](https://payhip.com/b/XSCjA) for communication after delivery. The public listing and Belgian total of €15.72 including VAT were checked on 23 December 2026. The test order did not complete. Payment and delivery remain unverified.
+
+[Checkout configuration](data/checkout-links.json) records successful 100% coupon orders on 13 November 2026 for QuickCards, Website Fix Playbook and Chaos Button Premium, including delivery email and download integrity checks. The configuration records paid-payment testing as outstanding.
 
 On these product pages, [the checkout script](assets/activate-checkout.js) reveals each initially hidden button only after it loads a verified entry with a valid HTTPS Payhip product URL. Pending products use an empty URL. A missing, invalid or unavailable configuration keeps the button hidden and shows an availability notice.
 

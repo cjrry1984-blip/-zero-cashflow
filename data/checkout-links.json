@@ -34,5 +34,16 @@
       "download_integrity_checked": true,
       "paid_payment_tested": false
     }
+  },
+  "review_referral_kit": {
+    "url": "https://payhip.com/b/XSCjA",
+    "status": "verified",
+    "verification": {
+      "method": "public_product_page",
+      "verified_on": "2026-12-23",
+      "download_integrity_checked": false,
+      "email_received": false,
+      "paid_payment_tested": false
+    }
   }
 }
