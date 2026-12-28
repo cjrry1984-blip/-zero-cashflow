@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+CHECKOUT = 'https://payhip.com/b/AhQ4D'
 EMAIL = 'izzopac-sales@inkboxmail.com'
 SUBJECT = 'Personal Website Review \u2014 order briefing'
 CAPTURE_DRAFT = """
@@ -121,8 +122,9 @@ class ReviewIntakeTests(unittest.TestCase):
             with self.subTest(width=width):
                 page, allowed, blocked, errors = self.browser_page(width)
                 self.load_html(page, '/website-review.html')
-                self.assertEqual(page.locator('.review-buy, a[href*="paypal.com"]').count(), 0)
-                self.assertIn('New orders are temporarily paused', page.locator('.review-paused').inner_text())
+                self.assertEqual(page.locator('a[href*="paypal.com"]').count(), 0)
+                self.assertEqual(page.locator('.review-buy').get_attribute('href'), CHECKOUT)
+                self.assertEqual(page.locator('.review-buy').get_attribute('target'), '_blank')
                 self.assertEqual(page.locator('.review-steps a[href="contact.html#briefing"]').count(), 1)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
                 intake = page.locator('.review-intake')
@@ -144,7 +146,7 @@ class ReviewIntakeTests(unittest.TestCase):
                 self.assertIn('does not submit or store', page.locator('#website-review').inner_text())
                 self.assertIn('does not subscribe you to marketing', page.locator('#website-review').inner_text())
                 self.assertFalse(errors)
-                self.assertFalse(any('paypal.com' in url for url in allowed + blocked))
+                self.assertFalse(any('paypal.com' in url or 'payhip.com' in url for url in allowed + blocked))
 
     def test_required_and_invalid_urls(self):
         page, _, _, errors = self.browser_page()
@@ -203,7 +205,7 @@ class ReviewIntakeTests(unittest.TestCase):
         page.locator('#briefing button').tap()
         drafts = page.evaluate('window.testDrafts')
         self.assertEqual(len(drafts), 1)
-        self.check_draft(drafts[0], 'Public website URL: ' + url + '\r\nPayPal transaction reference: ' + reference + '\r\nFocus (optional): ' + focus.replace('\n', '\r\n'))
+        self.check_draft(drafts[0], 'Public website URL: ' + url + '\r\nOrder reference: ' + reference + '\r\nFocus (optional): ' + focus.replace('\n', '\r\n'))
         self.assertEqual(page.evaluate('window.testNavigations'), [])
         self.assertEqual((len(allowed), len(blocked)), before)
         self.assertEqual(page.evaluate('window.testStorageWrites'), [])
@@ -215,7 +217,7 @@ class ReviewIntakeTests(unittest.TestCase):
         self.open_form(page)
         self.fill_form(page, website='http://example.com', reference='SYNTHETIC-HTTP')
         page.locator('#briefing button').click()
-        self.check_draft(page.evaluate('window.testDrafts')[0], 'Public website URL: http://example.com\r\nPayPal transaction reference: SYNTHETIC-HTTP\r\nFocus (optional): ')
+        self.check_draft(page.evaluate('window.testDrafts')[0], 'Public website URL: http://example.com\r\nOrder reference: SYNTHETIC-HTTP\r\nFocus (optional): ')
         self.assertFalse(errors)
 
     def test_fallback_links(self):
