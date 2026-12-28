@@ -18,6 +18,11 @@ jobs:
         run: python -O scripts/validate_data.py
       - name: Validator regressions (normal and optimized Python)
         run: python -m unittest discover -s tests -p test_validate_data.py -v
+      - name: Verify the committed static shop and both modes
+        run: python scripts/check_shop_pause.py
+      - run: python -m unittest discover -s tests -p test_check_shop_pause.py -v
+      - name: Prepare open shop in this disposable runner for checkout regressions
+        run: python scripts/check_shop_pause.py --set open
       - run: python scripts/check_sales_pages.py
       - name: Checkout markup regressions
         run: python -m unittest discover -s tests -p test_check_sales_pages.py -v
@@ -43,6 +48,13 @@ jobs:
           node-version: "22"
       - run: npm install --no-save --package-lock=false playwright@1.62.1
       - run: npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Shop pause browser regressions
+        run: node scripts/test_shop_pause_browser.cjs
+      - name: Prepare open shop in this disposable runner for checkout regressions
+        run: python scripts/check_shop_pause.py --set open
       - run: node scripts/test_product_i18n_browser.cjs
       - name: Homepage and starter checkout browser regressions
         run: node scripts/test_home_checkout_browser.cjs
