@@ -252,8 +252,12 @@ async function inspect(page, file, state, js, widths, totals) {
   });
   await check('campaign labels follow the existing rules on the free link', {}, async page => {
     const labels = 'utm_source=facebook&utm_medium=organic_social&utm_campaign=quickcards_free';
-    await open(page, 'quickcards.html?' + labels + '&email=private%40example.test');
-    assert.equal(new URL(await page.locator('[data-shop-paused] a').getAttribute('href')).search.slice(1), labels);
+    for (const [file, free] of [['quickcards.html', 'quickcards-birthday.html'], ['thank-you-card-after-moving.html', 'quickcards-thank-you.html']]) {
+      await open(page, file + '?' + labels + '&email=private%40example.test');
+      const link = new URL(await page.locator('[data-shop-paused] a').getAttribute('href'), page.url());
+      assert.equal(link.pathname.split('/').pop(), free);
+      assert.equal(link.search.slice(1), labels);
+    }
   });
 
   // All 18 cross-page alternatives must keep public attribution independently

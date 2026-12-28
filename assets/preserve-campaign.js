@@ -33,7 +33,7 @@
       link.href = target.href;
       continue;
     }
-    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'product-nl.html', 'product-fr.html', 'product-es.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
+    const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'product-nl.html', 'product-fr.html', 'product-es.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-thank-you.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
     const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
     // The Facebook page and scheduled follow-ups may continue through the generator.
     const reminder = raw === 'quote-follow-up.html' && target.origin === location.origin &&
