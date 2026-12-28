@@ -143,3 +143,19 @@ test('every shop page has the opt-in panel, a privacy link and the deferred scri
  for(const words of [/quote follow-up tool/,/QuickCards/,/Chaos Button/,/Follow-Up Kit/,/izzopac_audit_measurement_v1/,/Pinterest/,/itch\.io/,/clicks to Payhip/,/text you type/])
   assert.match(section,words);
 });
+test('our five pins are counted apart; other variants and other channels send no variant',()=>{
+ const base='&utm_medium=organic_social&utm_campaign=quickcards_free';
+ for(const pin of ['pin_thanks','pin_birthday','pin_baby','pin_getwell','pin_gamenight']){
+  const h=shop({choice:'yes',page:'quickcards-birthday.html',search:'?utm_source=pinterest'+base+'&utm_content='+pin,links:['quickcards.html']});
+  h.click(0);
+  assert.deepEqual(h.paths(),['visit','product-click'].map(e=>`/shop/quickcards-birthday/${e}/pinterest/quickcards_free/${pin}`));
+  const p=shop({choice:'yes',page:'quickcards.html',search:'?utm_source=pinterest'+base+'&utm_content='+pin,links:['https://payhip.com/b/4YRqo']});
+  p.click(0);assert.equal(p.paths()[1],`/shop/quickcards/payhip-click/pinterest/quickcards_free/${pin}`);
+ }
+ for(const search of ['?utm_source=pinterest'+base+'&utm_content=someone%40example.org','?utm_source=pinterest'+base+'&utm_content=pin_baby&utm_content=pin_thanks',
+   '?utm_source=facebook'+base+'&utm_content=pin_baby']){
+  const h=shop({choice:'yes',page:'quickcards.html',search});
+  assert.match(h.paths()[0],/^\/shop\/quickcards\/visit\/(pinterest|facebook)\/quickcards_free$/);
+  assert.doesNotMatch(h.calls[0].url,/example|pin_/);
+ }
+});

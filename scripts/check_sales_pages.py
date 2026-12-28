@@ -290,6 +290,78 @@ def check_articles(pages, config):
             raise SystemExit(f"{page}: Payhip prices include VAT; do not say tax is added")
 
 
+# Pages with their own landscape share image in assets/share/<page>.jpg.
+SHARE_IMAGE_PAGES = (
+    "index.html",
+    "quote-follow-up.html",
+    "quote-follow-up-nl.html",
+    "quote-follow-up-fr.html",
+    "quote-follow-up-es.html",
+    "product.html",
+    "product-nl.html",
+    "product-fr.html",
+    "product-es.html",
+    "quickcards-birthday.html",
+    "quickcards-thank-you.html",
+    "quickcards-congratulations.html",
+    "quickcards-love.html",
+    "quickcards-get-well.html",
+    "quickcards-sorry.html",
+    "quickcards-new-baby.html",
+    "quickcards-thinking-of-you.html",
+    "thank-you-card-after-moving.html",
+    "party-game-for-strangers.html",
+    "slow-homepage-on-phone.html",
+    "free-follow-up.html",
+    "website-review.html",
+    "updates.html",
+    "photography-website-checklist.html",
+    "photography-booking-form-checklist.html",
+    "fotografen-website-checklist.html",
+    "photography-checklist-languages.html",
+)
+
+
+def jpeg_size(data):
+    """Width and height from the JPEG frame header (stdlib only)."""
+    if not data.startswith(b"\xff\xd8\xff"):
+        return None
+    at = 2
+    while at + 9 <= len(data) and data[at] == 0xFF:
+        marker, length = data[at + 1], int.from_bytes(data[at + 2:at + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(data[at + 7:at + 9], "big"), int.from_bytes(data[at + 5:at + 7], "big")
+        at += 2 + length
+    return None
+
+
+def check_share_image(page):
+    tags = read_tags(page)
+
+    def meta(attribute, key):
+        values = [attrs.get("content") for tag, attrs in tags if tag == "meta" and attrs.get(attribute) == key]
+        if len(values) != 1 or not values[0]:
+            raise SystemExit(f"{page}: missing or duplicate share metadata: {key}")
+        return values[0]
+
+    path = f"assets/share/{page[:-5]}.jpg"
+    for key in ("og:title", "og:description", "og:type", "og:image:alt"):
+        meta("property", key)
+    for attribute, key, value in (
+        ("property", "og:url", SITEMAP_BASE + ("" if page == "index.html" else page)),
+        ("property", "og:image", SITEMAP_BASE + path),
+        ("property", "og:image:type", "image/jpeg"),
+        ("property", "og:image:width", "1200"),
+        ("property", "og:image:height", "630"),
+        ("name", "twitter:card", "summary_large_image"),
+        ("name", "twitter:image", SITEMAP_BASE + path),
+    ):
+        if meta(attribute, key) != value:
+            raise SystemExit(f"{page}: inconsistent share metadata: {key}")
+    if not (ROOT / path).is_file() or jpeg_size((ROOT / path).read_bytes()) != (1200, 630):
+        raise SystemExit(f"{page}: share image must be a 1200x630 JPEG: {path}")
+
+
 def check_seasonal_landing(page):
     tags = read_tags(page)
     url = SITEMAP_BASE + page
@@ -471,12 +543,14 @@ def main():
             raise SystemExit(f"{landing}: product discovery link missing safe tags")
         if "message examples above stay free" not in content:
             raise SystemExit(f"{landing}: must preserve free message examples")
+    for page in SHARE_IMAGE_PAGES:
+        check_share_image(page)
     for occasion in SEASONAL_OCCASIONS:
         check_seasonal_landing(f"quickcards-{occasion}.html")
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
     check_checkout_page("website-fix-checklist.html", "website_playbook", config)
-    print(f"Sales pages checked: 11 guarded checkouts (including 5 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons, free card discovery and {len(ARTICLES)} product articles.")
+    print(f"Sales pages checked: 11 guarded checkouts (including 5 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons, free card discovery, {len(ARTICLES)} product articles and {len(SHARE_IMAGE_PAGES)} share images.")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,9 @@
   };
   const source = allow('utm_source', ['auditor','auditor_results','website_auditor','free_checklist','website_fix_checklist','photography_checklist','booking_challenge','facebook','instagram','linkedin','community','organic','google','pinterest','itchio','quote_tool']);
   const campaign = allow('utm_campaign', ['photographer_booking_flow','free_website_audit','free_audit','free_checklist','checklist_to_playbook','dec_website_audit','auditor','website_fix_playbook','quote30','quickcards_free','chaos_free','page_welcome','page_button']);
+  // Our five Pinterest pins are counted separately; any other variant is never sent.
+  const pin = source === 'pinterest' ? allow('utm_content', ['pin_thanks','pin_birthday','pin_baby','pin_getwell','pin_gamenight']) : 'other';
+  const variant = pin === 'other' ? '' : '/' + pin;
   const prefix = params.get('measurement_test') === '1' ? 'test-' : '';
   const events = new Set(['audit-start','audit-success','audit-error','checklist-click','recommendation-click','payhip-click','product-click']);
   const blocked = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
@@ -33,7 +36,7 @@
     if (event === 'visit') { if (sent) return; sent = true; }
     // Documented public pixel endpoint. No referrer, query, credentials or screen data.
     const url = new URL('https://izzopac-solutions.goatcounter.com/count');
-    url.searchParams.set('p', '/' + prefix + section + '/' + page + '/' + event + '/' + source + '/' + campaign);
+    url.searchParams.set('p', '/' + prefix + section + '/' + page + '/' + event + '/' + source + '/' + campaign + variant);
     url.searchParams.set('t', 'IZZOPAC ' + page + ' ' + event);
     url.searchParams.set('e', event === 'visit' ? '0' : '1');
     url.searchParams.set('r', '');

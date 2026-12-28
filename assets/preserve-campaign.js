@@ -8,11 +8,22 @@
     return values.length === 1 && /^[a-zA-Z0-9_-]{1,80}$/.test(values[0]) ? values[0] : null;
   };
   if (!required.every(key => safe(key))) return;
+  // The homepage's free links keep their own labels, except for our Facebook page button and welcome post.
+  const facebookPage = safe('utm_source') === 'facebook' && safe('utm_medium') === 'organic_social' &&
+    ['page_button','page_welcome'].includes(safe('utm_campaign'));
+  const homepageTargets = ['website-auditor.html', 'quote-follow-up.html', 'quickcards-birthday.html', 'chaos-button.html', 'free-follow-up.html'];
   for (const link of document.querySelectorAll('a[data-preserve-campaign]')) {
     const raw = link.getAttribute('href');
     if (!raw) continue;
     const target = new URL(raw, location.href);
     const localPath = raw.split(/[?#]/, 1)[0];
+    if (link.getAttribute('data-preserve-campaign') === 'facebook-page') {
+      if (!facebookPage || target.origin !== location.origin || !homepageTargets.includes(localPath)) continue;
+      for (const key of required) target.searchParams.set(key, safe(key));
+      target.searchParams.delete('utm_content');
+      link.href = target.href;
+      continue;
+    }
     const local = target.origin === location.origin && ['website-fix-checklist.html', 'quickcards.html', 'product.html', 'product-nl.html', 'product-fr.html', 'product-es.html', 'free-follow-up.html', 'quickcards-birthday.html', 'quickcards-christmas.html', 'quickcards-new-year.html'].includes(localPath);
     const playbook = target.origin === 'https://payhip.com' && target.pathname === '/b/xCQTj' && !target.username && !target.password;
     // Only scheduled Facebook follow-ups may continue through the generator.
