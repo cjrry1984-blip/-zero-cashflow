@@ -35,7 +35,7 @@ const specs = [
       'quickcards-new-year.html',
       'tools/roi-calculator.html?utm_source=homepage'
     ],
-    prices: ['€29', '€29', '€3.49', '€19', '€12.99', '€15.72', '€3.49']
+    prices: ['€29', '€29', '€3.49', '€19', '€12.99', '€3.49']
   },
   {
     file: 'start.html',
@@ -97,7 +97,8 @@ async function check(name, options, run) {
 async function preservedContent(page, spec) {
   const body = await page.locator('body').textContent();
   assert.deepEqual(body.match(/€\d+(?:[.,]\d+)?/g), spec.prices, 'all price amounts and their order remain unchanged');
-  assert.match(body, /applicable taxes/);
+  assert.match(body, /(?:VAT included|include VAT) where applicable/);
+  assert.doesNotMatch(body, /before (?:any )?(?:applicable |checkout )*tax|plus applicable VAT|VAT may be added/i, 'Payhip prices include VAT');
   for (const href of spec.free) {
     const matching = page.locator('a[href=' + JSON.stringify(href) + ']');
     assert.ok(await matching.count(), 'free alternative retained: ' + href);

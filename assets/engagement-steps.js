@@ -44,7 +44,7 @@
       const detail = document.createElement('p');
       detail.textContent = isFollowUp
         ? 'The free messages are yours to use. The optional Follow-Up Kit adds an Excel tracker and a daily routine.'
-        : 'These words are free to copy. QuickCards Studio is an optional printable card maker for €1.99 before checkout taxes.';
+        : 'These words are free to copy. QuickCards Studio is an optional printable card maker for €1.99, VAT included where applicable.';
       const anchor = document.createElement('a');
       anchor.href = url.href;
       anchor.textContent = isFollowUp ? 'See what the Follow-Up Kit includes' : 'See printable QuickCards examples';

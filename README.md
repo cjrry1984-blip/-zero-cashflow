@@ -57,14 +57,14 @@ The [updates page](updates.html) links to the public IZZOPAC Payhip store, where
 
 The [QuickCards](quickcards.html), [Website Auditor](website-auditor.html) and [Chaos Button](chaos-button.html) pages have active Payhip purchase routes for the products listed below. QuickCards also has eight free message pages. Paid ZIP files and private upload assets are stored outside this repository.
 
-| Product | Storefront price before applicable taxes | Download |
+| Product | Storefront price (VAT included where applicable) | Download |
 | --- | --- | --- |
 | QuickCards | €1.99 | Offline card designer, 24 printable cards (12 A4 pages) and 40 example messages |
 | Website Fix Playbook | €9 | Nine-page DIY website workbook |
 | Chaos Button Premium | €3.49 | Offline party game with 252 questions across six modes |
 | AI Review & Referral Kit | €12.99 | English ZIP with 30 messages, 12 optional prompts and an Excel tracker for 200 deliveries |
 
-The [homepage shop](index.html#review-referral-kit) links to [AI Review & Referral Kit](https://payhip.com/b/XSCjA) for communication after delivery. The public listing and Belgian total of €15.72 including VAT were checked on 23 December 2026. The test order did not complete. Payment and delivery remain unverified.
+The [homepage shop](index.html#review-referral-kit) links to [AI Review & Referral Kit](https://payhip.com/b/XSCjA) for communication after delivery. The public listing and Belgian total of €15.72 including VAT were checked on 23 December 2026. Since 27 December 2026, Payhip prices include VAT where applicable, so that earlier Belgian total no longer applies. The test order did not complete. Payment and delivery remain unverified.
 
 [Checkout configuration](data/checkout-links.json) records successful 100% coupon orders on 13 November 2026 for QuickCards, Website Fix Playbook and Chaos Button Premium, including delivery email and download integrity checks. The configuration records paid-payment testing as outstanding.
 

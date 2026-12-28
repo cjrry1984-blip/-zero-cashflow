@@ -38,7 +38,7 @@ STOREFRONT_FREE_LINKS = {
     "start.html": ("chaos-button.html", "quickcards-birthday.html", "website-fix-checklist.html"),
 }
 STOREFRONT_PRICES = {
-    "index.html": {"€29": 2, "€3.49": 2, "€19": 1, "€12.99": 1, "€15.72": 1},
+    "index.html": {"€29": 2, "€3.49": 2, "€19": 1, "€12.99": 1},
     "start.html": {"€3.49": 1, "€1.99": 1, "€9": 1},
 }
 SEASONAL_CAMPAIGNS = {"christmas": "quickcards_christmas", "new-year": "quickcards_new_year"}
