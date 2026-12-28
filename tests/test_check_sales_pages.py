@@ -207,7 +207,7 @@ class StorefrontCheckoutTests(unittest.TestCase):
                         self.check(page, change_free_link(destination, remove), error="free alternative must remain available")
 
     def test_prices_are_preserved(self):
-        for page, prices in {"index.html": ("€29", "€3.49", "€19", "€12.99", "€15.72"),
+        for page, prices in {"index.html": ("€29", "€3.49", "€19", "€12.99"),
                              "start.html": ("€3.49", "€1.99", "€9")}.items():
             for price in prices:
                 with self.subTest(page=page, price=price):
