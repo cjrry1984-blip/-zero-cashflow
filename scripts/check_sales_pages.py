@@ -331,7 +331,7 @@ def check_seasonal_landing(page):
         raise SystemExit(f"{page}: expected three distinct free copyable messages")
     scripts = [attrs.get("src") for tag, attrs in tags if tag == "script"]
     if scripts != [None, "assets/preserve-campaign.js", "assets/related-tools.js",
-                   "assets/engagement-steps.js"]:
+                   "assets/engagement-steps.js", "assets/audit-measurement.js"]:
         raise SystemExit(f"{page}: unexpected script or tracking integration")
     for tag, attrs in tags:
         if "data-product-checkout" in attrs or "data-pending-checkout" in attrs:

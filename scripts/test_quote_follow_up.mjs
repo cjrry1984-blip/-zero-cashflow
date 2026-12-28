@@ -125,6 +125,8 @@ function boot(url, {clipboard = 'success'} = {}) {
   for (const [, raw, inline] of page.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     const attrs = attributes(raw);
     if (attrs.type === 'application/ld+json') { JSON.parse(inline); continue; }
+    // The opt-in statistics script has its own tests (test_audit_measurement.mjs); the tool itself stays private.
+    if (attrs.src === 'assets/audit-measurement.js') { assert.ok('defer' in attrs); continue; }
     if (attrs.src) assert.ok(['assets/quote-follow-up.js','assets/share-resource.js'].includes(attrs.src));
     vm.runInNewContext(attrs.src ? read(attrs.src) : inline, context,
       {filename: attrs.src || page.file, timeout: 1000});
