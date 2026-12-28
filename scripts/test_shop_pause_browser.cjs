@@ -1,4 +1,4 @@
-/* Real-browser check of the shop pause (assets/shop-pause.js), in both positions of the switch.
+/* Real-browser check of both generated shop states with and without JavaScript.
  * Run: node scripts/test_shop_pause_browser.cjs
  * Requires Playwright and Chromium (CHROMIUM_PATH can override the executable).
  * Every page is served locally. Google's scan is answered by a stub and Payhip is never contacted.
@@ -6,30 +6,47 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const http = require('node:http');
+const os = require('node:os');
+const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const {chromium} = require('playwright');
 
 const root = path.resolve(__dirname, '..');
 const basePath = '/-zero-cashflow/';
 const mime = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png'};
-const switchFile = fs.readFileSync(path.join(root, 'assets/shop-pause.js'), 'utf8');
-const switchLine = /^const SHOP_PAUSED = (?:true|false);$/m;
-assert.match(switchFile, switchLine);
-const variants = {
-  on: switchFile.replace(switchLine, 'const SHOP_PAUSED = true;'),
-  off: switchFile.replace(switchLine, 'const SHOP_PAUSED = false;'),
-  absent: ''
-};
+const origin = 'http://127.0.0.1';
 const pages = [];
 (function collect(folder) {
   for (const entry of fs.readdirSync(path.join(root, folder), {withFileTypes: true})) {
     const name = path.posix.join(folder, entry.name);
-    if (entry.isDirectory() && !['.git', 'node_modules'].includes(entry.name)) collect(name);
-    else if (entry.name.endsWith('.html')) pages.push(name);
+    if (entry.isDirectory() && !['.git', 'node_modules', '_shop'].includes(entry.name)) collect(name);
+    else if (entry.isFile() && name.endsWith('.html')) pages.push(name);
   }
 })('');
-const staticLinks = page => (fs.readFileSync(path.join(root, page), 'utf8').match(/<a\b[^>]*href="https:\/\/(?:www\.)?payhip\.com\/(?:b\/|buy)/g) || []).length;
+
+// A fixed baseline catches missing pages, swapped products and silent undercounts.
+const products = {
+  'index.html': ['kh8iA', '4YRqo', 'xCQTj', 'XSCjA', 'kh8iA'],
+  'chaos-button.html': ['kh8iA'], 'start.html': ['kh8iA', 'xCQTj'],
+  'quickcards.html': ['4YRqo'], 'website-auditor.html': ['xCQTj'],
+  'website-fix-checklist.html': ['xCQTj'], 'photography-website-checklist.html': ['xCQTj'],
+  'product.html': ['Q6StN'], 'product-nl.html': ['Q6StN'], 'product-fr.html': ['Q6StN'],
+  'product-es.html': ['Q6StN'], 'website-review.html': ['AhQ4D'],
+  'tools/roi-calculator.html': ['Bo4CA', 'Bo4CA', 'FXWte', 'TsARD', 'mqa8e', 'Ijg8S', 'Hh1UA']
+};
+const gated = new Set(['index.html', 'start.html', 'quickcards.html', 'website-auditor.html',
+  'website-fix-checklist.html', 'chaos-button.html']);
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'izzopac-shop-'));
+function stage(state) {
+  const folder = path.join(temp, state);
+  for (const name of ['assets', 'data', 'tools', '_shop', 'scripts/check_shop_pause.py', ...pages]) {
+    const dest = path.join(folder, name);
+    fs.mkdirSync(path.dirname(dest), {recursive: true});
+    fs.cpSync(path.join(root, name), dest, {recursive: true,
+      filter: file => !['.git', 'node_modules'].includes(path.basename(file)) && !fs.lstatSync(file).isSymbolicLink()});
+  }
+  execFileSync(process.env.PYTHON || 'python', ['scripts/check_shop_pause.py', '--set', state], {cwd: folder});
+}
 const notices = {
   en: 'is temporarily not for sale.', nl: 'Dit product is tijdelijk niet te koop.',
   fr: 'Ce produit n’est pas en vente pour le moment.', es: 'Este producto no está a la venta temporalmente.'
@@ -45,13 +62,14 @@ const freeVersion = (page, product) => ({
 }[product] || null);
 
 const results = [];
-let browser, server, origin;
-async function check(name, {state = 'on', width = 390, ...options}, run) {
-  const context = await browser.newContext({viewport: {width, height: 850}, isMobile: width < 720, hasTouch: width < 720, ...options});
+let browser;
+async function check(name, {state = 'paused', width = 390, ...options}, run) {
+  const context = await browser.newContext({serviceWorkers: 'block', viewport: {width, height: 850}, isMobile: width < 720, hasTouch: width < 720, ...options});
   context.setDefaultTimeout(5000);
-  const errors = [], external = [], configRequests = [];
+  const errors = [], external = [], configRequests = [], scripts = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
+    if (route.request().resourceType() === 'script') scripts.push(url.pathname);
     if (url.hostname === 'fonts.googleapis.com') return route.fulfill({contentType: 'text/css', body: '/* offline fonts */'});
     if (url.hostname === 'www.googleapis.com') {
       const category = {score: 0.9, auditRefs: []};
@@ -59,107 +77,134 @@ async function check(name, {state = 'on', width = 390, ...options}, run) {
     }
     if (url.origin !== origin) { external.push(url.href); return route.abort(); }
     if (url.pathname.endsWith('/data/checkout-links.json')) configRequests.push(url.href);
-    if (url.pathname === basePath + 'assets/shop-pause.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: variants[state]});
-    return route.continue();
+    // Fulfil everything from the staged files, without opening a listening port.
+    const folder = path.join(temp, state);
+    const file = path.resolve(folder, decodeURIComponent(url.pathname.slice(basePath.length)));
+    if (!url.pathname.startsWith(basePath) || !file.startsWith(folder + path.sep) || !fs.existsSync(file)) {
+      errors.push('Missing local asset: ' + url.pathname);
+      return route.fulfill({status: 404, body: 'Not found'});
+    }
+    return route.fulfill({path: file, contentType: mime[path.extname(file)] || 'application/octet-stream'});
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   try {
     await run(page, configRequests);
+    if (state === 'paused' || options.javaScriptEnabled === false) assert.deepEqual(configRequests, [], 'no checkout configuration requested');
+    if (options.javaScriptEnabled === false) assert.deepEqual(scripts, [], 'no scripts requested');
     assert.deepEqual(errors, [], 'no browser errors');
     assert.deepEqual(external, [], 'no request to Payhip or another third party');
     results.push(true);
     console.log(`PASS ${name}`);
   } catch (error) {
     results.push(false);
-    console.error(`FAIL ${name}: ${error.message}`);
+    console.error(`FAIL ${name}: ${error.stack}`);
   } finally { await context.close(); }
 }
-const open = (page, target) => page.goto(origin + basePath + target, {waitUntil: 'networkidle'});
-const productLinks = page => page.locator('a[href]').evaluateAll(links => links.map(link => new URL(link.href)).filter(url =>
-  /(^|\.)payhip\.com$/.test(url.hostname) && /^\/(b\/|buy)/.test(url.pathname)).map(url => url.href));
-const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const documentText = page => page.evaluate(() => document.documentElement.outerHTML);
+async function open(page, target) {
+  const response = await page.goto(origin + basePath + target, {waitUntil: 'load'});
+  assert.equal(response.status(), 200, target);
+}
+async function inspect(page, file, state, js, widths, totals) {
+  await open(page, file);
+  const expected = products[file] || [];
+  const paused = state === 'paused';
+  if (!paused && js && gated.has(file)) {
+    await page.locator('[data-product-checkout]').first().waitFor({state: 'visible'});
+  }
+  const links = await page.locator('a[href],area[href],form[action],button[formaction]').evaluateAll(nodes =>
+    nodes.flatMap(node => {
+      const url = new URL(node.href || node.formAction || node.action, document.baseURI);
+      const path = decodeURIComponent(url.pathname);
+      if (!/(^|\.)payhip\.com\.?$/i.test(url.hostname) || !/^\/(?:b\/|buy(?:\/|$))/i.test(path)) return [];
+      const rect = node.getBoundingClientRect();
+      return [{code: path.split('/')[2], visible: !!(rect.width && rect.height && getComputedStyle(node).visibility === 'visible')}];
+    }));
+  assert.deepEqual(links.map(l => l.code), paused ? [] : expected, file + ' product destinations');
+  const visible = links.filter(l => l.visible).length;
+  assert.equal(visible, paused || (!js && gated.has(file)) ? 0 : expected.length, file + ' visible');
+  totals.links += links.length;
+  totals.visible += visible;
+  if (!expected.length) {
+    assert.equal(await page.locator('[data-shop-paused]').count(), 0, file);
+    return;
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (!paused) widths.set(file, overflow);
+  else assert.ok(overflow <= widths.get(file), file + ': notices must not increase horizontal overflow');
+  const boxes = await page.locator('[data-shop-paused]').all();
+  assert.equal(boxes.length, paused ? expected.length : 0, file + ' notice count');
+  if (!paused) return;
+  assert.equal(await page.locator('[data-pending-checkout], [data-product-checkout], [data-follow-up-checkout]').count(), 0, file);
+  const language = await page.locator('html').getAttribute('lang');
+  for (const [i, box] of boxes.entries()) {
+    const product = expected[i];
+    assert.equal(await box.getAttribute('data-shop-paused'), product, file);
+    assert.ok(await box.isVisible(), file + ' ' + product);
+    const text = (await box.innerText()).trim();
+    const message = language === 'en' ? `${names[product] || 'This product'} ${notices.en}` : notices[language];
+    assert.ok(text.startsWith(message), `notice in the language of ${file}: ${text}`);
+    assert.doesNotMatch(text, /€|\d|soon|back|binnenkort|bientôt|pronto/i, 'no price and no promised date');
+    totals.notices++;
+    const target = freeVersion(file, product);
+    const alternatives = await box.locator('a').all();
+    assert.equal(alternatives.length, target ? 1 : 0, file + ': link only for an existing free version');
+    if (!target) continue;
+    const url = new URL(await alternatives[0].getAttribute('href'), page.url());
+    assert.equal(url.origin + url.pathname + url.hash, origin + basePath + target);
+    assert.ok(pages.includes(target.split('#')[0]), 'the free page exists');
+    await alternatives[0].click({trial: true});
+    totals.free++;
+  }
+}
 
 (async () => {
-  server = http.createServer((request, response) => {
-    let file;
-    try {
-      const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-      if (!pathname.startsWith(basePath)) { response.writeHead(404); response.end(); return; }
-      file = path.resolve(root, pathname.slice(basePath.length));
-    } catch { response.writeHead(400); response.end(); return; }
-    if (!file.startsWith(root + path.sep) || file.includes(path.sep + '.git' + path.sep)) { response.writeHead(403); response.end(); return; }
-    fs.readFile(file, (error, bytes) => {
-      response.writeHead(error ? 404 : 200, {'Content-Type': mime[path.extname(file)] || 'application/octet-stream'});
-      response.end(error ? 'Not found' : bytes);
-    });
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  origin = `http://127.0.0.1:${server.address().port}`;
+  for (const state of ['open', 'paused']) stage(state);
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/lib/chromium/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({executablePath, headless: true, args: ['--no-sandbox']});
 
-  let before = 0, after = 0;
-  // While the shop is open, a new page may wait with the switch file: check_shop_pause.py
-  // demands it as soon as the pause goes on. While the shop is paused, no page is skipped.
-  const paused = /^const SHOP_PAUSED = true;$/m.test(switchFile);
-  const waiting = paused ? [] : pages.filter(page => staticLinks(page) && !fs.readFileSync(path.join(root, page), 'utf8').includes('assets/shop-pause.js'));
-  if (waiting.length) console.log(`Shop open; not yet prepared for a pause: ${waiting.join(', ')}`);
-  const tested = pages.filter(page => !waiting.includes(page));
-  const shop = tested.filter(staticLinks);
-  assert.ok(shop.length > 0, 'the check must find pages with product links');
-  for (const file of tested) {
-    const expected = staticLinks(file);
-    before += expected;
-    for (const width of expected ? [320, 390, 1280] : [390]) {
-      await check(`on: ${file} at ${width}px`, {width}, async (page, configRequests) => {
-        await open(page, file);
-        const left = await productLinks(page);
-        after += left.length;
-        assert.deepEqual(left, [], 'no product link is left in the page');
-        const boxes = await page.locator('[data-shop-paused]').all();
-        assert.equal(boxes.length, expected, 'one notice for each removed link');
-        const language = await page.locator('html').getAttribute('lang');
-        for (const box of boxes) {
-          assert.equal(await box.isVisible(), true);
-          const text = await box.innerText();
-          const product = await box.getAttribute('data-shop-paused');
-          const message = language === 'en' ? `${names[product] || 'This product'} ${notices.en}` : notices[language];
-          assert.ok(text.startsWith(message), `notice in the language of the page: ${text}`);
-          assert.doesNotMatch(text, /€|\d|soon|back|binnenkort|bientôt|pronto/i, 'no price and no promised date');
-          const target = freeVersion(file, product);
-          const links = await box.locator('a').all();
-          assert.equal(links.length, target ? 1 : 0, 'a free link only when there is a free version');
-          if (!target) continue;
-          const url = new URL(await links[0].getAttribute('href'), page.url());
-          assert.equal(url.origin, origin);
-          assert.equal(url.pathname.slice(basePath.length) + url.hash, target);
-          assert.ok(fs.existsSync(path.join(root, target.split('#')[0])), 'the free page exists');
-          await links[0].click({trial: true});
+
+  console.log('Chromium', browser.version(), 'Playwright', require('playwright/package.json').version, 'Node', process.version);
+  for (const width of [320, 390, 1280]) for (const javaScriptEnabled of [false, true]) {
+    const widths = new Map();
+    const files = width === 390 ? pages : Object.keys(products);
+    for (const state of ['open', 'paused']) {
+      const name = `${state} JS=${javaScriptEnabled} ${width}px`;
+      await check(name, {width, state, javaScriptEnabled}, async page => {
+        const totals = {links: 0, visible: 0, notices: 0, free: 0};
+        for (const file of files) {
+          await inspect(page, file, state, javaScriptEnabled, widths, totals);
         }
-        if (expected) {
-          assert.equal(await page.locator('[data-pending-checkout]').count(), 0, 'no second message about the checkout');
-          assert.deepEqual(configRequests, [], 'nothing is loaded for a checkout that is not offered');
-        }
+        assert.deepEqual(totals, state === 'open'
+          ? {links: 24, visible: javaScriptEnabled ? 24 : 13, notices: 0, free: 0}
+          : {links: 0, visible: 0, notices: 24, free: 18});
+        console.log(name, files.length, 'pages', JSON.stringify(totals));
       });
     }
   }
 
-  for (const file of shop) for (const width of [390, 1280]) {
-    const seen = {};
-    for (const state of ['absent', 'off', 'on']) await check(`${state}: ${file} compared at ${width}px`, {state, width}, async page => {
-      // The free game starts with a random question; give every visit the same one.
-      await page.addInitScript(() => { Math.random = () => 0.5; });
+  await check('free content remains usable without JavaScript', {javaScriptEnabled: false}, async page => {
+    const cases = [
+      ['start.html', 'kh8iA', 'noscript [data-manual]'],
+      ['chaos-button.html', 'kh8iA', 'noscript [data-manual]'],
+      ['tools/roi-calculator.html', 'Bo4CA', 'noscript [data-manual]'],
+      ['website-review.html', 'AhQ4D', 'noscript [data-manual]'],
+      ['photography-website-checklist.html', 'xCQTj', 'article li'],
+      ['product.html', 'Q6StN', '#template2'],
+      ['quickcards.html', '4YRqo', '.sample p'],
+      ...['nl', 'fr', 'es'].map(lang => [`product-${lang}.html`, 'Q6StN', '#draft'])
+    ];
+    for (const [file, product, selector] of cases) {
       await open(page, file);
-      seen[state] = {html: await documentText(page), links: await productLinks(page), overflow: await overflow(page)};
-    });
-    await check(`off equals no switch file: ${file} at ${width}px`, {}, async () => {
-      assert.equal(seen.off.html, seen.absent.html);
-      assert.equal(seen.off.links.length, staticLinks(file), 'every product link is back');
-      assert.ok(seen.on.overflow <= seen.absent.overflow, 'the notices do not make the page wider');
-    });
-  }
+      const target = freeVersion(file, product);
+      await page.locator(`[data-shop-paused="${product}"] a`).first().click();
+      await page.waitForURL(origin + basePath + target);
+      if (target.includes('#')) assert.ok(await page.locator('#' + target.split('#')[1]).count(), target);
+      const content = page.locator(selector).first();
+      assert.ok(await content.isVisible(), target);
+      assert.ok((await content.textContent()).trim().length > 15, target + ' provides readable content');
+    }
+  });
 
   for (const width of [390, 1280]) {
     const paused = (page, product) => page.locator(`[data-shop-paused="${product}"] a`).first();
@@ -178,7 +223,6 @@ const documentText = page => page.evaluate(() => document.documentElement.outerH
       await open(page, 'index.html');
       await paused(page, 'xCQTj').click();
       await page.waitForURL('**/website-fix-checklist.html');
-      await page.waitForLoadState('networkidle');
       await paused(page, 'xCQTj').click();
       await page.waitForURL('**/website-auditor.html');
       await page.locator('#site-url').fill('https://example.com');
@@ -196,16 +240,22 @@ const documentText = page => page.evaluate(() => document.documentElement.outerH
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), message);
     });
   }
+  await check('free ROI calculator still recomputes', {}, async page => {
+    await open(page, 'tools/roi-calculator.html');
+    await page.locator('[data-shop-paused="Bo4CA"] a').first().click();
+    await page.waitForURL('**/roi-calculator.html#calculator');
+    await page.locator('#minutes').fill('30');
+    assert.equal((await page.locator('#annual').innerText()).replace(/[^0-9]/g, ''), '10400');
+  });
   await check('campaign labels follow the existing rules on the free link', {}, async page => {
     const labels = 'utm_source=facebook&utm_medium=organic_social&utm_campaign=quickcards_free';
     await open(page, 'quickcards.html?' + labels + '&email=private%40example.test');
     assert.equal(new URL(await page.locator('[data-shop-paused] a').getAttribute('href')).search.slice(1), labels);
   });
 
-  console.log(`Product links: ${before} in the files, ${after} left in the browser with the shop pause on (${tested.length} pages).`);
   console.log(`Shop pause browser checks: ${results.filter(Boolean).length}/${results.length} passed.`);
-  if (results.includes(false) || after) process.exitCode = 1;
+  if (results.includes(false)) process.exitCode = 1;
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (browser) await browser.close();
-  if (server) await new Promise(resolve => server.close(resolve));
+  fs.rmSync(temp, {recursive: true, force: true});
 });

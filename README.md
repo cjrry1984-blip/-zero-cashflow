@@ -72,13 +72,22 @@ On these product pages, [the checkout script](assets/activate-checkout.js) revea
 
 ### Shop pause
 
-[assets/shop-pause.js](assets/shop-pause.js) holds one switch: `const SHOP_PAUSED = true;`. Use `true` while the products are hidden in Payhip and `false` when they are for sale again.
+Use one command from the repository root in a clean working copy.
+The mode is recorded in `_shop/mode`. Always change it through the command
+so the static pages and mode stay together.
 
-- **On:** every direct link to a Payhip product is replaced by a short notice, with a link to the free version when there is one. Prices, product texts and campaign labels stay as they are.
-- **Off:** the pages behave as they do without the file.
-- `scripts/check_shop_pause.py` counts the product links and, while the switch is on, rejects a page with a product link that does not load the file. `scripts/test_shop_pause_browser.cjs` counts the links that are left in a real browser.
-- The switch needs JavaScript. Without it, the links on the Follow-Up Kit, website review, photography checklist and ROI calculator pages stay visible. The other purchase links are hidden without JavaScript anyway.
-- The link to the Payhip store itself (updates, privacy and ROI calculator pages) is not a product link and stays.
+```bash
+python scripts/check_shop_pause.py --set paused
+python scripts/check_shop_pause.py
+python -m unittest discover -s tests -p test_check_shop_pause.py -v
+node scripts/test_shop_pause_browser.cjs
+```
+
+- **Paused.** No direct product links are shipped in HTML. Visitors see a notice and, where available, a free alternative. Without JavaScript, the game has a short playable round, the audit offers manual checks, and the calculator gives a worked example. Store, support and existing order routes remain available.
+- **Open.** Run `python scripts/check_shop_pause.py --set open` only when sales should resume. It restores the original snippets in `_shop/checkout.json`, including campaign tags, hidden states and checkout validation. Re-run the checks above without the first command.
+- **Delivery.** Review and commit the mode and generated pages together. The command does not deploy or change Payhip. Neither cached pages nor direct Payhip URLs are controlled by this switch. Keep unavailable products hidden on the provider side.
+- **Changes to product links.** Work in an open copy, keep each original anchor and associated pending message in the catalog in page order, and update the alternative and browser expectations. Unregistered links or mixed modes fail validation before writing. Run both modes and return to the intended mode before committing.
+- **Tests.** The Playwright check stages both states in separate temporary folders. It requires Python 3, Node, Playwright and Chromium. Set `PYTHON` or `CHROMIUM_PATH` if needed. CI runs the existing checkout regressions on an open copy in its disposable runner.
 
 ### Seasonal QuickCards campaign labels
 
@@ -93,9 +102,10 @@ The seasonal header, product CTA, Christmas/New Year navigation, recommendations
 
 For a new or changed route, confirm the protected ZIP, seller disclosures and VAT settings before release. Record coupon delivery and paid-payment verification separately. See Payhip's guides on [digital products](https://help.payhip.com/article/59-adding-a-digital-product) and [digital EU VAT](https://help.payhip.com/article/127-digital-eu-vat), and the Belgian guidance on [distance-selling information](https://economie.fgov.be/nl/themas/verkoop/vormen-van-verkoop/verkoop-op-afstand/verkoop-op-afstand-informatie).
 
-Run the same local checks as [the storefront CI workflow](.github/workflows/ci.yml).
+Run the existing checkout checks in a disposable copy as in [the storefront CI workflow](.github/workflows/ci.yml).
 
 ```bash
+python scripts/check_shop_pause.py --set open
 python scripts/validate_data.py
 python scripts/check_sales_pages.py
 python scripts/check_chaos_button.py

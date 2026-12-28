@@ -115,7 +115,7 @@ for (const [language, file] of Object.entries(pages)) {
     const allowed = ['assets/activate-checkout.js', 'assets/preserve-campaign.js', 'assets/related-tools.js'];
     assert.ok(scripts.length >= 2);
     for (const script of scripts) {
-      assert.ok([...allowed, 'assets/shop-pause.js'].includes(script.attrs.src), 'Only established local scripts are used');
+      assert.ok(allowed.includes(script.attrs.src), 'Only established local scripts are used');
       assert.equal(script.content.trim(), '', 'No inline scripts collect private data');
     }
     for (const script of allowed.slice(0, 2)) assert.equal(scripts.filter(node => node.attrs.src === script).length, 1);

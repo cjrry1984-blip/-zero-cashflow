@@ -13,8 +13,6 @@ const {chromium} = require('playwright');
 
 const root = path.resolve(__dirname, '..');
 const basePath = '/-zero-cashflow/';
-// These regressions describe the open shop; test_shop_pause_browser.cjs covers the paused shop.
-const openShop = fs.readFileSync(path.join(root, 'assets/shop-pause.js'), 'utf8').replace(/^const SHOP_PAUSED = true;$/m, 'const SHOP_PAUSED = false;');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'data/checkout-links.json'), 'utf8'));
 const specs = [
   {
@@ -67,7 +65,6 @@ async function check(name, options, run) {
     const url = new URL(route.request().url());
     if (url.hostname === 'fonts.googleapis.com') return route.fulfill({contentType: 'text/css', body: '/* offline fonts */'});
     if (url.origin !== origin) { external.push(url.href); return route.abort(); }
-    if (url.pathname === basePath + 'assets/shop-pause.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: openShop});
     if (url.pathname === basePath + 'data/checkout-links.json') {
       requests.push(url.href);
       return reply ? reply(route) : route.continue();
