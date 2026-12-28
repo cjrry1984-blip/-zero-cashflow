@@ -70,6 +70,16 @@ The [homepage shop](index.html#review-referral-kit) links to [AI Review & Referr
 
 On these product pages, [the checkout script](assets/activate-checkout.js) reveals each initially hidden button only after it loads a verified entry with a valid HTTPS Payhip product URL. Pending products use an empty URL. A missing, invalid or unavailable configuration keeps the button hidden and shows an availability notice.
 
+### Shop pause
+
+[assets/shop-pause.js](assets/shop-pause.js) holds one switch: `const SHOP_PAUSED = true;`. Use `true` while the products are hidden in Payhip and `false` when they are for sale again.
+
+- **On:** every direct link to a Payhip product is replaced by a short notice, with a link to the free version when there is one. Prices, product texts and campaign labels stay as they are.
+- **Off:** the pages behave as they do without the file.
+- `scripts/check_shop_pause.py` counts the product links and, while the switch is on, rejects a page with a product link that does not load the file. `scripts/test_shop_pause_browser.cjs` counts the links that are left in a real browser.
+- The switch needs JavaScript. Without it, the links on the Follow-Up Kit, website review, photography checklist and ROI calculator pages stay visible. The other purchase links are hidden without JavaScript anyway.
+- The link to the Payhip store itself (updates, privacy and ROI calculator pages) is not a product link and stays.
+
 ### Seasonal QuickCards campaign labels
 
 | Entry page | Default `utm_campaign` |

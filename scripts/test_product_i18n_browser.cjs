@@ -10,6 +10,8 @@ const path = require('node:path');
 const http = require('node:http');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
+// These regressions describe the open shop; test_shop_pause_browser.cjs covers the paused shop.
+const openShop = fs.readFileSync(path.join(root, 'assets/shop-pause.js'), 'utf8').replace(/^const SHOP_PAUSED = true;$/m, 'const SHOP_PAUSED = false;');
 const pages = {en: 'product.html', nl: 'product-nl.html', fr: 'product-fr.html', es: 'product-es.html'};
 const generators = {en: 'quote-follow-up.html', nl: 'quote-follow-up-nl.html', fr: 'quote-follow-up-fr.html', es: 'quote-follow-up-es.html'};
 const notices = {en: /English/i, nl: /Engels/i, fr: /anglais/i, es: /inglés/i};
@@ -28,6 +30,7 @@ async function check(name, options, run) {
   const errors = [], external = [], failedAssets = [];
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
+    if (url.origin === origin && url.pathname === '/assets/shop-pause.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: openShop});
     if (url.origin === origin) return route.continue();
     if (url.hostname === 'fonts.googleapis.com') return route.fulfill({contentType: 'text/css', body: '/* offline font fallback */'});
     external.push(url.href);

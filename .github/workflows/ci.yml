@@ -22,6 +22,9 @@ jobs:
       - name: Checkout markup regressions
         run: python -m unittest discover -s tests -p test_check_sales_pages.py -v
       - run: python scripts/check_chaos_button.py
+      - name: Shop pause covers every Payhip product link
+        run: python scripts/check_shop_pause.py
+      - run: python -m unittest discover -s tests -p test_check_shop_pause.py -v
       - run: node scripts/test_checkout_route.mjs
       - run: node --test scripts/test_quote_follow_up.mjs
       - run: node --test scripts/test_product_i18n.cjs
@@ -46,3 +49,5 @@ jobs:
       - run: node scripts/test_product_i18n_browser.cjs
       - name: Homepage and starter checkout browser regressions
         run: node scripts/test_home_checkout_browser.cjs
+      - name: Shop pause browser regressions
+        run: node scripts/test_shop_pause_browser.cjs

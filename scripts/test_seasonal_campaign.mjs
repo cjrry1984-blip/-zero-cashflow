@@ -126,10 +126,12 @@ async function visit(url, {copy = true, response} = {}) {
     const name = attrs.src;
     if (name) {
       assert.ok(['assets/preserve-campaign.js', 'assets/related-tools.js',
-        'assets/engagement-steps.js', 'assets/activate-checkout.js'].includes(name), name);
+        'assets/engagement-steps.js', 'assets/activate-checkout.js', 'assets/shop-pause.js'].includes(name), name);
       scriptNames.push(name);
     }
-    vm.runInNewContext(name ? read(name) : inline, context, {filename: name || 'copy-handler', timeout: 1000});
+    // These routes describe the open shop; test_shop_pause_browser.cjs covers the paused shop.
+    const source = name ? read(name).replace(/^const SHOP_PAUSED = true;$/m, 'const SHOP_PAUSED = false;') : inline;
+    vm.runInNewContext(source, context, {filename: name || 'copy-handler', timeout: 1000});
     if (name === 'assets/activate-checkout.js') {
       assert.ok(document.querySelector('[data-product-checkout]').hidden, 'Checkout hidden during configuration fetch');
     }
