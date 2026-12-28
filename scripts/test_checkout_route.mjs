@@ -390,12 +390,12 @@ for (const page of Object.keys(storefrontRoutes)) {
     await flush();
     assertStorefrontOpen(fixture);
     assert.deepEqual(fixture.buttons.map(button => button.textContent), originalText);
-    if (page === 'index.html') assert.equal(originalText.filter(text => text.includes('€3.49 before applicable taxes')).length, 2);
+    if (page === 'index.html') assert.equal(originalText.filter(text => text.includes('€3.49, VAT included where applicable')).length, 2);
     else {
       assert.match(originalText[0], /€3\.49/);
       assert.match(originalText[1], /€9/);
       assert.ok(fixture.otherLinks.some(link => link.textContent.includes('€1.99')));
-      assert.match(fixture.html, /Prices above are before applicable taxes; Payhip shows the final total before payment/);
+      assert.match(fixture.html, /Prices above include VAT where applicable; Payhip shows the final total before payment/);
     }
   });
 

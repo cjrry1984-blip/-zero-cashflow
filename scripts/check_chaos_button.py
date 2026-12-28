@@ -9,7 +9,8 @@ sitemap=(root/"sitemap.xml").read_text(encoding="utf8")
 assert 'href="chaos-button.html?' in home, "Homepage needs a free game link"
 assert "chaos-button.html" in sitemap, "Sitemap missing game"
 check_checkout_page("chaos-button.html", "chaos_premium", load_checkout_config())
-assert "€3.49 before applicable taxes" in game, "Premium price must remain transparent"
+assert "€3.49, VAT included where applicable" in game, "Premium price must remain transparent"
+assert "before applicable taxes" not in game, "Payhip prices include VAT; do not say tax is added"
 ids=["question","modeSelect","next","vote","skip","share","shareGame","players","applyPlayers","scoreboard","restart","seconds","useTimer","clock","clockBar","turn","counter","toast","copyQuestion"]
 for id in ids:
     assert f'id="{id}"' in game, f"Missing game element {id}"
