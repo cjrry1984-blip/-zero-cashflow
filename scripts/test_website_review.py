@@ -14,7 +14,6 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-PAYPAL = 'https://www.paypal.com/ncp/payment/PLB-XRTSN33FV2HN'
 EMAIL = 'izzopac-sales@inkboxmail.com'
 SUBJECT = 'Personal Website Review \u2014 order briefing'
 CAPTURE_DRAFT = """
@@ -122,8 +121,8 @@ class ReviewIntakeTests(unittest.TestCase):
             with self.subTest(width=width):
                 page, allowed, blocked, errors = self.browser_page(width)
                 self.load_html(page, '/website-review.html')
-                self.assertEqual(page.locator('.review-buy').get_attribute('href'), PAYPAL)
-                self.assertEqual(page.locator('.review-buy').get_attribute('target'), '_blank')
+                self.assertEqual(page.locator('.review-buy, a[href*="paypal.com"]').count(), 0)
+                self.assertIn('New orders are temporarily paused', page.locator('.review-paused').inner_text())
                 self.assertEqual(page.locator('.review-steps a[href="contact.html#briefing"]').count(), 1)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
                 intake = page.locator('.review-intake')
