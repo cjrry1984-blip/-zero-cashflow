@@ -56,7 +56,7 @@ const notices = {
 };
 const names = {'4YRqo': 'QuickCards Studio', 'kh8iA': 'Chaos Button Premium', 'xCQTj': 'The Website Fix Playbook', 'AhQ4D': 'This website review'};
 const freeVersion = (page, product) => ({
-  '4YRqo': 'quickcards-birthday.html',
+  '4YRqo': page === 'thank-you-card-after-moving.html' ? 'quickcards-thank-you.html' : 'quickcards-birthday.html',
   'kh8iA': page === 'chaos-button.html' ? 'chaos-button.html#modeTitle' : 'chaos-button.html',
   'xCQTj': page === 'website-fix-checklist.html' ? 'website-auditor.html' : 'website-fix-checklist.html',
   'Q6StN': {'product-nl.html': 'quote-follow-up-nl.html', 'product-fr.html': 'quote-follow-up-fr.html', 'product-es.html': 'quote-follow-up-es.html'}[page] || 'free-follow-up.html',

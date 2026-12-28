@@ -92,6 +92,8 @@ def notice(page, code, original, index):
     alternative = FREE.get(code)
     if code == "kh8iA" and page == "chaos-button.html":
         alternative = ("Play the free game", "#modeTitle")
+    if code == "4YRqo" and page == "thank-you-card-after-moving.html":
+        alternative = ("Use the free thank-you messages", "quickcards-thank-you.html")
     if code == "xCQTj" and page == "website-fix-checklist.html":
         alternative = AUDIT
     if code == "Q6StN" and page in LOCAL:
