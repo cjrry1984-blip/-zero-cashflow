@@ -478,6 +478,30 @@ test('paid and organic channels retain only approved labels across language chan
     }
   }
 });
+test('Google Ads quote30 keeps its paid label across language changes and checkout (CJR-56)', () => {
+  const labels = {utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'quote30'};
+  for (const ui of Object.keys(pages)) {
+    for (const extra of [{}, {utm_content: 'question_a_nl'}]) {
+      const expected = {...labels, ...extra};
+      const page = visit(pages[ui] + query(expected) + '&gclid=discard&email=private');
+      assert.equal(page.document.documentElement.lang, ui, 'A Google visitor stays on the chosen page language');
+      assertLabels(page.get('kit'), expected);
+      assertCheckout(page.get('kit').href, expected);
+      for (const link of page.document.querySelectorAll('a[data-ui-language]')) {
+        const next = visit(link.href);
+        assertLabels(next.get('kit'), expected);
+        assertCheckout(next.get('kit').href, expected);
+      }
+      assertPrivate(page);
+    }
+  }
+  assertLabels(visit(pages.en + query({...labels, utm_content: 'ie_tracker'})).get('kit'), labels);
+  for (const suffix of ['google&utm_medium=cpc&utm_medium=cpc', 'google&utm_medium=paid_social', 'google&utm_medium=organic',
+      'bing&utm_medium=cpc', 'google&utm_medium=cpc&utm_source=google', 'Google&utm_medium=cpc']) {
+    assertLabels(visit(pages.en + '?utm_campaign=quote30&utm_source=' + suffix).get('kit'), defaults);
+  }
+  assertLabels(visit(pages.en + '?utm_source=google&utm_medium=cpc&utm_campaign=other').get('kit'), defaults);
+});
 test('ambiguous medium and unapproved channels cannot claim paid traffic', () => {
   for (const suffix of ['facebook&utm_medium=paid_social&utm_medium=organic_social',
       'instagram&utm_medium=other','unknown&utm_medium=paid_social','instagram&utm_medium=paid_social&utm_source=x']) {

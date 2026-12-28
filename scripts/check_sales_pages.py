@@ -196,6 +196,9 @@ def check_sitemap():
         if entry.tag != SITEMAP_NS + "url" or len(locs) != 1 or len(locs[0]):
             raise SystemExit("Sitemap entry must contain exactly one loc")
         url = (locs[0].text or "").strip()
+        lastmods = entry.findall(SITEMAP_NS + "lastmod")
+        if len(lastmods) != 1 or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", (lastmods[0].text or "").strip()):
+            raise SystemExit(f"Sitemap entry needs one lastmod date (YYYY-MM-DD): {url}")
         if not url.startswith(SITEMAP_BASE) or "?" in url or "#" in url:
             raise SystemExit(f"Non-canonical sitemap URL: {url}")
         relative = url[len(SITEMAP_BASE):]

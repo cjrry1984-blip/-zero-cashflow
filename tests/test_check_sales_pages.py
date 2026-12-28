@@ -269,5 +269,42 @@ class ProductArticleTests(unittest.TestCase):
                 self.check(page, lambda content: content.replace("</article>", "<p>+ applicable tax</p></article>", 1), "do not say tax is added")
 
 
+class SitemapLastmodTests(unittest.TestCase):
+    """Every sitemap entry keeps one plain lastmod date (CJR-56)."""
+
+    def assert_rejected(self, transform):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in ROOT.rglob("*.html"):
+                if ".git" in path.parts:
+                    continue
+                target = root / path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(path.read_bytes())
+            sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+            changed = transform(sitemap)
+            self.assertNotEqual(changed, sitemap)
+            (root / "sitemap.xml").write_text(changed, encoding="utf-8")
+            with patch.object(CHECKER, "ROOT", root):
+                with self.assertRaisesRegex(SystemExit, "lastmod"):
+                    CHECKER.check_sitemap()
+
+    def test_real_sitemap_has_dates(self):
+        sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(sitemap.count("<lastmod>"), sitemap.count("<url>"))
+        CHECKER.check_sitemap()
+
+    def test_missing_duplicate_or_malformed_lastmod_is_rejected(self):
+        first = re.compile(r"<lastmod>[^<]*</lastmod>")
+        for transform in (
+                lambda s: first.sub("", s, count=1),
+                lambda s: s.replace("<lastmod>", "<lastmod>2026-12-28</lastmod><lastmod>", 1),
+                lambda s: first.sub("<lastmod>28-12-2026</lastmod>", s, count=1),
+                lambda s: first.sub("<lastmod>2026-13-01</lastmod>", s, count=1),
+                lambda s: first.sub("<lastmod></lastmod>", s, count=1)):
+            with self.subTest():
+                self.assert_rejected(transform)
+
+
 if __name__ == "__main__":
     unittest.main()
