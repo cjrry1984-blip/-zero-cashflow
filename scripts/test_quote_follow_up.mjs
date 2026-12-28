@@ -466,13 +466,15 @@ test('paid and organic channels retain only approved labels across language chan
     for (const utm_medium of ['paid_social','organic_social']) {
       for (const utm_content of ['question_a_nl','example_b_fr','question_a_en','example_b_es']) {
         const labels = {...campaign(utm_content), utm_source, utm_medium};
+        // Quote variants can choose the UI language, but Pinterest checkout only accepts the five public pins.
+        const checkout = utm_source === 'pinterest' ? {utm_source, utm_medium, utm_campaign: 'quote30'} : labels;
         const page = visit(pages.nl + query(labels) + '&email=private&coupon=bad&fbclid=discard');
         assertLabels(page.get('kit'), labels);
-        assertCheckout(page.get('kit').href, labels);
+        assertCheckout(page.get('kit').href, checkout);
         for (const link of page.document.querySelectorAll('a[data-ui-language]')) {
           const next = visit(link.href);
           assertLabels(next.get('kit'), labels);
-          assertCheckout(next.get('kit').href, labels);
+          assertCheckout(next.get('kit').href, checkout);
         }
       }
     }
@@ -534,8 +536,18 @@ test('share only the public tool in the current language, never the draft or inc
 test('Facebook page visitors keep their label from the homepage to every free tool and the kit (CJR-56)', () => {
   const home = read('index.html');
   const marked = [...home.matchAll(/<a\b[^>]*data-preserve-campaign="facebook-page"[^>]*>/g)].map(match => attributes(match[0]).href.replaceAll('&amp;', '&'));
-  assert.deepEqual(marked.map(href => href.split('?')[0]),
+  const free = home.slice(home.indexOf('id="start-free"'), home.indexOf('id="directory"')).split('</section>')[0];
+  assert.deepEqual([...free.matchAll(/<a\b[^>]*data-preserve-campaign="facebook-page"[^>]*>/g)].map(m => attributes(m[0]).href.split('?')[0]),
     ['website-auditor.html', 'quote-follow-up.html', 'quickcards-birthday.html', 'chaos-button.html', 'free-follow-up.html']);
+  const destinations = ['website-auditor', 'website-fix-checklist', 'product', 'free-follow-up', 'quote-follow-up',
+    'quickcards', 'quickcards-birthday', 'quickcards-christmas', 'quickcards-new-year', 'chaos-button'];
+  const expected = [...home.matchAll(/<a\b[^>]*>/g)].map(m => attributes(m[0]).href)
+    .filter(href => destinations.some(name => new URL(href, base).href.split(/[?#]/)[0] === base + name + '.html'));
+  assert.deepEqual(marked, expected, 'all matching navigation, hero, free and shop links are covered');
+  for (const campaign of ['free_auditor', 'followup_kit']) {
+    assert.ok(marked.includes((campaign === 'free_auditor' ? 'website-auditor' : 'product') +
+      '.html?utm_source=homepage&utm_medium=website&utm_campaign=' + campaign));
+  }
   assert.equal(home.split('src="assets/preserve-campaign.js"').length, 2);
   const leave = (entry, search) => marked.map(raw => {
     const location = new URL(entry + search, base);
@@ -547,9 +559,15 @@ test('Facebook page visitors keep their label from the homepage to every free to
   for (const utm_campaign of ['page_button', 'page_welcome']) {
     const labels = {utm_source: 'facebook', utm_medium: 'organic_social', utm_campaign};
     for (const entry of ['', 'index.html']) {
-      const links = leave(entry, query(labels) + '&fbclid=discard&email=private');
-      for (const link of links) { assertLabels(link, labels); assert.doesNotMatch(link.href, /fbclid|private/); }
-      const page = visit(links[1].href);
+      const links = leave(entry, query(labels) + '&fbclid=discard&email=private&utm_content=private');
+      for (const [i, link] of links.entries()) {
+        assertLabels(link, labels);
+        assert.doesNotMatch(link.href, /fbclid|private/);
+        const target = new URL(link.href), original = new URL(marked[i], base);
+        assert.equal(target.origin + target.pathname + target.hash, original.origin + original.pathname + original.hash);
+        if (target.pathname.endsWith('/product.html')) assertCheckout(link.href, labels);
+      }
+      const page = visit(links[marked.indexOf('quote-follow-up.html')].href);
       assertLabels(page.get('kit'), labels);
       assertCheckout(page.get('kit').href, labels);
       for (const link of page.document.querySelectorAll('a[data-ui-language]')) {
@@ -562,6 +580,28 @@ test('Facebook page visitors keep their label from the homepage to every free to
       const links = leave('index.html', query({...labels, ...change}));
       assert.deepEqual(links.map(link => link.href), marked.map(raw => new URL(raw, base).href), 'other campaigns keep the homepage labels');
       assertLabels(visit(pages.en + query({...labels, ...change})).get('kit'), defaults);
+    }
+  }
+});
+
+test('Facebook homepage labels survive the free templates detour, language changes and checkout', () => {
+  const templates = read('free-follow-up.html');
+  const attrs = attributes(templates.match(/<a\b[^>]*href="quote-follow-up\.html"[^>]*>/)[0]);
+  assert.ok(Object.hasOwn(attrs, 'data-preserve-campaign'));
+  for (const utm_campaign of ['page_button', 'page_welcome']) {
+    const labels = {utm_source: 'facebook', utm_medium: 'organic_social', utm_campaign};
+    for (const extra of ['', '&utm_content=private', '&utm_source=facebook']) {
+      const location = new URL('free-follow-up.html' + query(labels) + extra, base);
+      const link = new Element('a', attrs, location);
+      const document = {querySelectorAll: selector => selector === 'a[data-preserve-campaign]' ? [link] : []};
+      vm.runInNewContext(read('assets/preserve-campaign.js'), {URL, URLSearchParams, location, document});
+      if (extra.startsWith('&utm_source=')) { assertLabels(link, {}); continue; }
+      assertLabels(link, labels);
+      const page = visit(link.href);
+      assertCheckout(page.get('kit').href, labels);
+      for (const language of page.document.querySelectorAll('a[data-ui-language]')) {
+        assertCheckout(visit(language.href).get('kit').href, labels);
+      }
     }
   }
 });

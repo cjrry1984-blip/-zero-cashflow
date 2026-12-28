@@ -223,6 +223,32 @@ async function assertRouteLabels(route, incoming, expected, scenario) {
   }
 }
 
+test('only the five public Pinterest pins reach either checkout path', async () => {
+  for (const pin of ['pin_thanks', 'pin_birthday', 'pin_baby', 'pin_getwell', 'pin_gamenight']) {
+    const labels = {utm_source: 'pinterest', utm_medium: 'organic_social',
+      utm_campaign: pin === 'pin_gamenight' ? 'chaos_free' : 'quickcards_free', utm_content: pin};
+    const search = '?' + new URLSearchParams(labels);
+    const key = pin === 'pin_gamenight' ? 'chaos_premium' : 'quickcards';
+    assertOpenCheckout(await simulate({key, search}), key, labels);
+    assert.deepEqual(simulateFollowUp(search), labels);
+  }
+});
+
+test('missing, unknown or duplicate Pinterest content cannot fall back to a different pin', async () => {
+  const labels = {utm_source: 'pinterest', utm_medium: 'organic_social', utm_campaign: 'quickcards_free'};
+  const href = config.quickcards.url + '?utm_content=pin_thanks';
+  for (const values of [[], ['pin_unknown'], ['PIN_BABY'], ['private@example.test'],
+    ['pin_baby', 'pin_thanks'], ['pin_baby', 'pin_baby']]) {
+    const query = new URLSearchParams(labels);
+    for (const value of values) query.append('utm_content', value);
+    const search = '?' + query;
+    assertOpenCheckout(await simulate({key: 'quickcards', search, href, preserveCampaign: true}), 'quickcards', labels);
+    assert.deepEqual(simulateFollowUp(search), labels);
+  }
+  assert.deepEqual(simulateFollowUp('?utm_source=pinterest&utm_source=facebook&utm_content=pin_unknown'),
+    {utm_source: 'izzopac_followup', utm_medium: 'website', utm_campaign: 'followup_kit'});
+});
+
 test('all checkout routes reject one duplicate label while retaining other valid fields', async () => {
   for (const route of allCheckoutRoutes) for (const key of Object.keys(publicLabels)) {
     const incoming = new URLSearchParams(publicLabels);

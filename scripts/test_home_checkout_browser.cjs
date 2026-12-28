@@ -1,8 +1,8 @@
 /* Real-browser regressions for homepage and starter-guide purchase links.
  * Run: node scripts/test_home_checkout_browser.cjs
  * Requires Playwright and Chromium (CHROMIUM_PATH can override the executable).
- * Only the local HTTP server is contacted. Fonts are stubbed and no checkout
- * is clicked, so this test never creates a purchase or contacts Payhip.
+ * Only the local HTTP server is contacted. Fonts and counts are stubbed,
+ * and checkout navigation is prevented before simulating a click.
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -84,7 +84,7 @@ async function check(name, options, run) {
     assert.deepEqual(errors, scriptFailure ? ['Checkout script failed before activation'] : [], 'no unexpected browser exceptions');
     assert.deepEqual(failedAssets, [], 'all required local scripts/styles/pages loaded');
     assert.deepEqual(external, [], 'no checkout or other third-party request');
-    assert.equal(requests.length, javaScriptEnabled && !scriptFailure ? 1 : 0, 'configuration is fetched once, only when the checkout script runs');
+    assert.equal(requests.length, options.configRequests ?? (javaScriptEnabled && !scriptFailure ? 1 : 0), 'configuration is fetched once, only when the checkout script runs');
     assert.deepEqual(await context.cookies(), [], 'checkout adds no cookies');
     results.push({name, passed: true});
     console.log(`PASS ${name}`);
@@ -159,6 +159,27 @@ async function assertState(page, spec, unavailable = [], labels) {
   await preservedContent(page, spec);
 }
 
+async function isolateCounts(page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('izzopac_audit_measurement_v1', 'yes');
+    window.testCounts = [];
+    const original = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = new URL(input instanceof Request ? input.url : input, location.href);
+      if (url.origin !== 'https://izzopac-solutions.goatcounter.com') return original(input, options);
+      window.testCounts.push(url.searchParams.get('p'));
+      return Promise.resolve(new Response(null, {status: 204}));
+    };
+  });
+}
+
+async function clickWithoutNavigation(checkout) {
+  await checkout.evaluate(link => {
+    link.addEventListener('click', event => event.preventDefault(), {once: true});
+    link.click();
+  });
+}
+
 async function ready(page, unavailable) {
   await page.waitForFunction(keys => [...document.querySelectorAll('[data-product-checkout]')].every(link =>
     link.hidden === keys.includes(link.dataset.productCheckout)) &&
@@ -174,7 +195,7 @@ const allKeys = spec => [...new Set(spec.routes.map(route => route[0]))];
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
       if (!pathname.startsWith(basePath)) { response.writeHead(404); response.end(); return; }
-      file = path.resolve(root, pathname.slice(basePath.length));
+      file = path.resolve(root, pathname.slice(basePath.length) || 'index.html');
     } catch { response.writeHead(400); response.end(); return; }
     if (!file.startsWith(root + path.sep) || file.includes(path.sep + '.git' + path.sep)) { response.writeHead(403); response.end(); return; }
     fs.readFile(file, (error, bytes) => {
@@ -186,6 +207,94 @@ const allKeys = spec => [...new Set(spec.routes.map(route => route[0]))];
   origin = `http://127.0.0.1:${server.address().port}`;
   const executablePath = process.env.CHROMIUM_PATH || (fs.existsSync('/usr/lib/chromium/chromium') ? '/usr/bin/chromium' : undefined);
   browser = await chromium.launch({executablePath, headless: true, args: ['--no-sandbox']});
+
+  for (const entry of ['', 'index.html']) {
+    for (const name of ['page_button', 'page_welcome']) {
+      await check(`${entry || '/'}: Facebook ${name} requires renewed consent`, {}, async page => {
+        const labels = {utm_source: 'facebook', utm_medium: 'organic_social', utm_campaign: name};
+        await isolateCounts(page);
+        await page.goto(origin + basePath + entry + '?' + new URLSearchParams(labels));
+        await ready(page, []);
+        const links = page.locator('a[data-preserve-campaign="facebook-page"]');
+        const destinations = (await links.evaluateAll(nodes => nodes.map(a => a.href))).map(href => new URL(href));
+        for (const target of ['website-auditor.html', 'product.html', 'quote-follow-up.html', 'free-follow-up.html', 'quickcards-birthday.html', 'chaos-button.html']) {
+          assert.ok(destinations.some(url => url.pathname === basePath + target), target);
+        }
+        for (const url of destinations) assert.deepEqual(Object.fromEntries(url.searchParams), labels);
+        const checkout = page.locator('a[data-product-checkout]').first();
+        const counts = () => page.evaluate(() => window.testCounts);
+        const choice = () => page.evaluate(() => localStorage.getItem('izzopac_audit_measurement_v2'));
+        await clickWithoutNavigation(checkout);
+        assert.deepEqual(await counts(), [], 'old consent is insufficient');
+        await page.click('#audit-measure-decline');
+        await clickWithoutNavigation(checkout);
+        assert.deepEqual(await counts(), [], 'decline keeps counting off');
+        await page.click('#audit-measure-settings');
+        await page.click('#audit-measure-allow');
+        assert.equal(await choice(), 'yes');
+        await clickWithoutNavigation(checkout);
+        const expected = ['visit', 'payhip-click'].map(event => `/shop/home/${event}/facebook/${name}`);
+        assert.deepEqual(await counts(), expected);
+        await page.click('#audit-measure-settings');
+        await page.click('#audit-measure-decline');
+        assert.equal(await choice(), 'no');
+        await clickWithoutNavigation(checkout);
+        assert.deepEqual(await counts(), expected, 'withdrawal stops counting immediately');
+      });
+    }
+  }
+
+  // Check real campaign paths against the local site. All counts and payments stay offline.
+  const journeys = [
+    ['facebook', 'chaos-button', 'chaos_free', '', 'kh8iA'],
+    ['facebook', 'quote-follow-up', 'quote30', 'january_reply', 'Q6StN'],
+    ['facebook', 'quickcards-thank-you', 'quickcards_free', '', '4YRqo'],
+    ['facebook', 'website-fix-checklist', 'free_checklist', '', 'xCQTj'],
+    ['pinterest', 'quickcards-thank-you', 'quickcards_free', 'pin_thanks', '4YRqo'],
+    ['pinterest', 'quickcards-birthday', 'quickcards_free', 'pin_birthday', '4YRqo'],
+    ['pinterest', 'quickcards-new-baby', 'quickcards_free', 'pin_baby', '4YRqo'],
+    ['pinterest', 'quickcards-get-well', 'quickcards_free', 'pin_getwell', '4YRqo'],
+    ['pinterest', 'chaos-button', 'chaos_free', 'pin_gamenight', 'kh8iA'],
+    ['pinterest', 'quickcards-birthday', 'quickcards_free', 'pin_unknown', '4YRqo'],
+    ['itchio', 'chaos-button', 'chaos_free', '', 'kh8iA'],
+    ['google', 'product', 'quote30', 'ie_tracker', 'Q6StN'],
+    ['google', 'quote-follow-up', 'quote30', '', 'Q6StN']
+  ];
+  for (const [source, landing, campaignName, variant, code] of journeys) {
+    const medium = {google:'cpc', itchio:'game_directory'}[source] || 'organic_social';
+    const labels = {utm_source:source, utm_medium:medium, utm_campaign:campaignName};
+    const query = new URLSearchParams(labels);
+    if (variant) query.set('utm_content', variant);
+    if (variant && variant !== 'pin_unknown') labels.utm_content = variant;
+    const suffix = '/' + source + '/' + campaignName +
+      (source === 'pinterest' && labels.utm_content ? '/' + labels.utm_content : '');
+    const configRequests = code === 'Q6StN' ? 0 : 1;
+    await check(landing+' '+source+' '+variant, {configRequests}, async page => {
+      await isolateCounts(page);
+      await page.goto(origin + basePath + landing + '.html?' + query);
+      const counts = () => page.evaluate(() => window.testCounts);
+      assert.deepEqual(await counts(), []);
+      await page.click('#audit-measure-allow');
+      const start = landing === 'website-fix-checklist' ? '/website-fix/checklist' : '/shop/' + landing;
+      assert.deepEqual(await counts(), [start + '/visit' + suffix]);
+      const next = landing.startsWith('quickcards-') ? 'a[data-preserve-campaign][href*="quickcards.html"]'
+        : landing === 'quote-follow-up' ? '#kit' : null;
+      if (next) {
+        const link = page.locator(next).first();
+        assert.deepEqual(Object.fromEntries(new URL(await link.getAttribute('href'), page.url()).searchParams), labels);
+        await link.click();
+        await page.waitForURL(url => url.pathname === basePath + (code === 'Q6StN' ? 'product.html' : 'quickcards.html'));
+      }
+      const checkout = page.locator('a[data-follow-up-checkout], a[data-product-checkout]').first();
+      await checkout.waitFor({state:'visible'});
+      const destination = new URL(await checkout.getAttribute('href'));
+      assert.equal(destination.origin + destination.pathname, 'https://payhip.com/b/' + code);
+      assert.deepEqual(Object.fromEntries(destination.searchParams), labels);
+      await clickWithoutNavigation(checkout);
+      const end = next ? '/shop/' + (code === 'Q6StN' ? 'product' : 'quickcards') : start;
+      assert.deepEqual(await counts(), [end + '/visit' + suffix, end + '/payhip-click' + suffix]);
+    });
+  }
 
   for (const spec of specs) {
     for (const width of [320, 390, 1280]) {

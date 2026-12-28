@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/audit-measurement.js',import.meta.url),'utf8');
 const auditor = readFileSync(new URL('../website-auditor.html',import.meta.url),'utf8');
 const checklist = readFileSync(new URL('../website-fix-checklist.html',import.meta.url),'utf8');
-const key = 'izzopac_audit_measurement_v1';
+const key = 'izzopac_audit_measurement_v2';
 function boot({choice='',search='',page='website-auditor.html',dnt='',gpc=false}={}) {
   const calls=[],nodes=new Map(),storage=new Map(choice?[[key,choice]]:[]), handlers={};
   const node=()=>({hidden:false,handlers:{},focus(){},addEventListener(k,f){this.handlers[k]=f;}});
@@ -59,26 +59,27 @@ test('both pages use opt-in script and local icon, free fallback exists before a
 });
 
 // CJR-56: the same opt-in counting on the product, quote, QuickCards and Chaos Button pages.
-const shopPages=['quote-follow-up.html','quote-follow-up-es.html','quote-follow-up-fr.html','quote-follow-up-nl.html',
+const shopPages=['index.html','quote-follow-up.html','quote-follow-up-es.html','quote-follow-up-fr.html','quote-follow-up-nl.html',
  'product.html','product-es.html','product-fr.html','product-nl.html','chaos-button.html','quickcards.html',
  ...['birthday','christmas','congratulations','get-well','love','new-baby','new-year','sorry','thank-you','thinking-of-you']
   .map(s=>'quickcards-'+s+'.html')];
-function shop({choice='',search='',page='product.html',links=[],statusData}={}){
+function shop({choice='',search='',page='product.html',links=[],statusData,legacy,dnt='',gpc=false}={}){
  const calls=[],nodes=new Map(),storage=new Map(choice?[[key,choice]]:[]),handlers={};
  const node=()=>({hidden:false,handlers:{},style:{},focus(){},addEventListener(k,f){this.handlers[k]=f;}});
  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
+ if(legacy)storage.set('izzopac_audit_measurement_v1',legacy);
  if(statusData)get('audit-measure-status').dataset=statusData;
  const base='https://cjrry1984-blip.github.io/-zero-cashflow/';
  const anchors=links.map(href=>Object.assign(node(),{href:new URL(href,base+page).href,dataset:{}}));
  const context={URL,URLSearchParams,location:new URL(base+page+search),
-  navigator:{doNotTrack:'',globalPrivacyControl:false},
+  navigator:{doNotTrack:dnt,globalPrivacyControl:gpc},
   localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
   window:{addEventListener:(k,f)=>{handlers[k]=f}},
   document:{getElementById:get,querySelectorAll:()=>anchors},
   fetch:(url,opts)=>{calls.push({url,opts});return Promise.resolve({})}};
  vm.runInNewContext(source,context);
  const paths=()=>calls.map(c=>new URL(c.url).searchParams.get('p'));
- return {calls,paths,get,anchors,storage,click:i=>anchors[i].handlers.click(),choose:id=>get('audit-measure-'+id).handlers.click()};
+ return {calls,paths,get,anchors,storage,handlers,click:i=>anchors[i].handlers.click(),choose:id=>get('audit-measure-'+id).handlers.click()};
 }
 test('shop pages send nothing without a yes, also not for Payhip clicks',()=>{
  for(const page of shopPages){
@@ -112,9 +113,9 @@ test('quote, QuickCards and Chaos pages count the step to a product page; hidden
  const g=shop({choice:'yes',page:'chaos-button.html',search:'?utm_source=itchio&utm_campaign=chaos_free&measurement_test=1',links:['https://payhip.com/b/kh8iA']});
  g.click(0);
  assert.deepEqual(g.paths(),['/test-shop/chaos-button/visit/itchio/chaos_free','/test-shop/chaos-button/payhip-click/itchio/chaos_free']);
- const other=shop({choice:'yes',page:'index.html',links:['https://payhip.com/b/Q6StN']});
+ const other=shop({choice:'yes',page:'contact.html',links:['https://payhip.com/b/Q6StN']});
  assert.equal(other.anchors[0].handlers.click,undefined);
- assert.equal(other.calls.length,0,'pages without the opt-in panel are not counted');
+ assert.equal(other.calls.length,0,'unrelated pages are not counted');
 });
 test('consent can be withdrawn on a shop page and the status uses the page language',()=>{
  const h=shop({page:'product-fr.html',links:['https://payhip.com/b/Q6StN'],statusData:{off:'Désactivées.',on:'Activées.',blocked:'Bloquées.'}});
@@ -140,7 +141,7 @@ test('every shop page has the opt-in panel, a privacy link and the deferred scri
  }
  const privacy=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
  const section=privacy.match(/<section id="auditor-measurement">[\s\S]*?<\/section>/)[0];
- for(const words of [/quote follow-up tool/,/QuickCards/,/Chaos Button/,/Follow-Up Kit/,/izzopac_audit_measurement_v1/,/Pinterest/,/itch\.io/,/clicks to Payhip/,/text you type/])
+ for(const words of [/homepage/,/previous refusal/,/quote follow-up tool/,/QuickCards/,/Chaos Button/,/Follow-Up Kit/,/izzopac_audit_measurement_v2/,/Pinterest/,/itch\.io/,/clicks to Payhip/,/text you type/])
   assert.match(section,words);
 });
 test('our five pins are counted apart; other variants and other channels send no variant',()=>{
@@ -158,4 +159,61 @@ test('our five pins are counted apart; other variants and other channels send no
   assert.match(h.paths()[0],/^\/shop\/quickcards\/visit\/(pinterest|facebook)\/quickcards_free$/);
   assert.doesNotMatch(h.calls[0].url,/example|pin_/);
  }
+});
+
+test('only fresh, shared consent counts on all participating pages, including both homepage URLs', () => {
+  for (const page of ['', ...shopPages, 'website-auditor.html', 'website-fix-checklist.html']) {
+    const links = ['https://payhip.com/b/Q6StN'];
+    const h = shop({page, legacy:'yes', links});
+    h.click(0);
+    assert.equal(h.calls.length, 0, page);
+    assert.equal(h.get('audit-measure-choice').hidden, false, page);
+    h.choose('allow');
+    assert.equal(h.storage.get(key), 'yes');
+    h.click(0);
+    assert.equal(h.calls.length, 2, page);
+    h.handlers.storage({key, newValue:'no'});
+    h.click(0);
+    assert.equal(h.calls.length, 2, page);
+    const refused = shop({page, legacy:'no', links});
+    assert.equal(refused.get('audit-measure-choice').hidden, true);
+    assert.equal(refused.get('audit-measure-settings').hidden, false);
+    refused.click(0);
+    assert.equal(refused.calls.length, 0);
+    for (const privacy of [{dnt:'1'}, {gpc:true}]) {
+      const blocked = shop({page, links, choice:'yes', ...privacy});
+      blocked.choose('allow');
+      blocked.click(0);
+      assert.equal(blocked.calls.length, 0, page);
+    }
+  }
+});
+
+test('both homepage forms count a single visit and only relevant clicks after consent', () => {
+  const links = ['website-auditor.html', 'quote-follow-up.html', 'free-follow-up.html',
+    'quickcards-birthday.html', 'product.html', 'https://payhip.com/b/4YRqo',
+    'privacy.html', 'https://example.org/product.html', 'index.html#recipes'];
+  for (const page of ['', 'index.html']) for (const name of ['page_button', 'page_welcome']) {
+    const search = '?utm_source=facebook&utm_medium=organic_social&utm_campaign='+name+'&utm_content=private';
+    const h = shop({page, links, search});
+    h.choose('allow');
+    h.handlers.storage({key, newValue:'yes'});
+    links.forEach((_,i) => h.click(i));
+    const expected = ['visit','tool-click','tool-click','tool-click','tool-click','product-click','payhip-click'];
+    assert.deepEqual(h.paths(), expected.map(event => '/shop/home/'+event+'/facebook/'+name));
+    h.choose('settings');
+    h.click(5);
+    assert.equal(h.calls.length, expected.length);
+  }
+});
+
+test('all consent panels explain the shared scope in the page language', () => {
+  const scope = {en:['homepage','free tools','product pages'], nl:['homepage','gratis hulpmiddelen','productpagina’s'],
+    fr:['page d’accueil','outils gratuits','pages produits'], es:['página de inicio','herramientas gratuitas','páginas de productos']};
+  for (const page of [...shopPages,'website-auditor.html','website-fix-checklist.html']) {
+    const html = readFileSync(new URL('../'+page,import.meta.url),'utf8');
+    const lang = html.match(/<html[^>]*\blang="([a-z]{2})"/)[1];
+    const panel = html.split('id="audit-measure-choice"')[0].split('<section').pop();
+    for (const term of ['GoatCounter', ...scope[lang]]) assert.ok(panel.includes(term), page+' '+term);
+  }
 });

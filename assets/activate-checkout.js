@@ -4,6 +4,7 @@
  */
 (() => {
   'use strict';
+  const pinterestPins = new Set(['pin_thanks', 'pin_birthday', 'pin_baby', 'pin_getwell', 'pin_gamenight']);
   const routeDefaults = new Map([
     ['quickcards', ['izzopac_quickcards', 'quickcards']],
     ['followup_kit', ['izzopac_followup', 'followup_kit']],
@@ -32,7 +33,14 @@
     target.searchParams.set('utm_source', label('utm_source') || defaultSource);
     target.searchParams.set('utm_medium', label('utm_medium') || 'website');
     target.searchParams.set('utm_campaign', label('utm_campaign') || defaultCampaign);
-    const variant = label('utm_content');
+    // A pin must come from one unambiguous Pinterest link, never a checkout default.
+    const sources = incoming.getAll('utm_source');
+    const isPinterest = source => source.toLowerCase() === 'pinterest';
+    let variant = label('utm_content');
+    if (sources.some(isPinterest) || isPinterest(target.searchParams.get('utm_source'))) {
+      variant = safeLabel(incoming, 'utm_content');
+      if (sources.length !== 1 || !isPinterest(sources[0]) || !pinterestPins.has(variant)) variant = null;
+    }
     if (variant) target.searchParams.set('utm_content', variant);
     return target.href;
   }
