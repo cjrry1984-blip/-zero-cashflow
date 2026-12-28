@@ -1,0 +1,61 @@
+{
+  "chaos-button.html": [
+    "<a class=\"btn\" data-product-checkout=\"chaos_premium\" hidden href=\"https://payhip.com/b/kh8iA?utm_source=chaos_free&amp;utm_medium=website&amp;utm_campaign=chaos_premium\" target=\"_blank\" rel=\"noopener noreferrer\">Get Chaos Button Premium — €3.49</a><span class=\"muted\" data-pending-checkout=\"chaos_premium\" hidden>Checkout is temporarily unavailable. The free game still works.</span>"
+  ],
+  "index.html": [
+    "<a data-product-checkout=\"chaos_premium\" data-checkout-campaign hidden href=\"https://payhip.com/b/kh8iA?utm_source=izzopac_homepage&amp;utm_medium=website&amp;utm_campaign=chaos_premium\" target=\"_blank\" rel=\"noopener noreferrer\">Get Chaos Button Premium — €3.49, VAT included where applicable ↗</a> <span class=\"recipe-note\" data-pending-checkout=\"chaos_premium\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>",
+    "<a data-product-checkout=\"quickcards\" data-checkout-campaign hidden href=\"https://payhip.com/b/4YRqo?utm_source=izzopac_homepage&amp;utm_medium=website&amp;utm_campaign=quickcards_shop\" target=\"_blank\" rel=\"noopener noreferrer\">View QuickCards on Payhip ↗</a> <span class=\"recipe-note\" data-pending-checkout=\"quickcards\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>",
+    "<a data-product-checkout=\"website_playbook\" data-checkout-campaign hidden href=\"https://payhip.com/b/xCQTj?utm_source=izzopac_homepage&amp;utm_medium=website&amp;utm_campaign=website_playbook_shop\" target=\"_blank\" rel=\"noopener noreferrer\">View Website Playbook on Payhip ↗</a> <span class=\"recipe-note\" data-pending-checkout=\"website_playbook\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>",
+    "<a data-product-checkout=\"review_referral_kit\" data-checkout-campaign hidden href=\"https://payhip.com/b/XSCjA?utm_source=izzopac_homepage&amp;utm_medium=website&amp;utm_campaign=review_referral_kit\" target=\"_blank\" rel=\"noopener noreferrer\">View Review &amp; Referral Kit on Payhip ↗</a>\n  <span class=\"recipe-note\" data-pending-checkout=\"review_referral_kit\" role=\"status\" hidden>Checkout is temporarily unavailable. Please try again later.</span>",
+    "<a data-product-checkout=\"chaos_premium\" data-checkout-campaign hidden href=\"https://payhip.com/b/kh8iA?utm_source=izzopac_shop&amp;utm_medium=website&amp;utm_campaign=chaos_premium\" target=\"_blank\" rel=\"noopener noreferrer\">Chaos Button Premium: 252 offline prompts — €3.49, VAT included where applicable ↗</a> <span class=\"recipe-note\" data-pending-checkout=\"chaos_premium\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>"
+  ],
+  "party-game-for-strangers.html": [
+    "<a class=\"button\" data-product-checkout=\"chaos_premium\" data-checkout-campaign hidden href=\"https://payhip.com/b/kh8iA?utm_source=article_party_game&amp;utm_medium=website&amp;utm_campaign=chaos_premium\" target=\"_blank\" rel=\"noopener noreferrer\">See Chaos Button Premium on Payhip</a><p class=\"muted\" data-pending-checkout=\"chaos_premium\" role=\"status\" hidden>Checkout is temporarily unavailable. The free game stays available.</p>"
+  ],
+  "photography-website-checklist.html": [
+    "<a href=\"https://payhip.com/b/xCQTj?utm_source=photography_checklist&amp;utm_medium=website&amp;utm_campaign=photographer_booking_flow\">View the €9 playbook on Payhip</a>"
+  ],
+  "product-es.html": [
+    "<a data-follow-up-checkout href=\"https://payhip.com/b/Q6StN\" target=\"_blank\" rel=\"noopener\" style=\"display:block;text-align:center;padding:14px;background:#b7f36b;color:#101827;border-radius:5px;font-weight:800;text-decoration:none\">Continuar a Payhip · €17.99</a>"
+  ],
+  "product-fr.html": [
+    "<a data-follow-up-checkout href=\"https://payhip.com/b/Q6StN\" target=\"_blank\" rel=\"noopener\" style=\"display:block;text-align:center;padding:14px;background:#b7f36b;color:#101827;border-radius:5px;font-weight:800;text-decoration:none\">Continuer vers Payhip · €17.99</a>"
+  ],
+  "product-nl.html": [
+    "<a data-follow-up-checkout href=\"https://payhip.com/b/Q6StN\" target=\"_blank\" rel=\"noopener\" style=\"display:block;text-align:center;padding:14px;background:#b7f36b;color:#101827;border-radius:5px;font-weight:800;text-decoration:none\">Verder naar Payhip · €17.99</a>"
+  ],
+  "product.html": [
+    "<a data-follow-up-checkout href=\"https://payhip.com/b/Q6StN\" target=\"_blank\" rel=\"noopener\" style=\"display:block;text-align:center;padding:14px;background:#b7f36b;color:#101827;border-radius:5px;font-weight:800;text-decoration:none\">Continue to Payhip · €17.99</a>"
+  ],
+  "quickcards.html": [
+    "<a class=\"launch\" data-product-checkout=\"quickcards\" hidden href=\"https://payhip.com/b/4YRqo\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"background:#276b66;color:white;border-color:#276b66;text-decoration:none\">Buy QuickCards securely via Payhip</a><span class=\"launch\" data-pending-checkout=\"quickcards\" hidden>Checkout is temporarily unavailable. Please contact support.</span>"
+  ],
+  "slow-homepage-on-phone.html": [
+    "<a class=\"button\" data-product-checkout=\"website_playbook\" data-checkout-campaign hidden href=\"https://payhip.com/b/xCQTj?utm_source=article_slow_homepage&amp;utm_medium=website&amp;utm_campaign=website_playbook\" target=\"_blank\" rel=\"noopener noreferrer\">See the Website Fix Playbook on Payhip</a><p class=\"muted\" data-pending-checkout=\"website_playbook\" role=\"status\" hidden>Checkout is temporarily unavailable. The free Website Auditor and checklist stay available.</p>"
+  ],
+  "start.html": [
+    "<a data-product-checkout=\"chaos_premium\" data-checkout-campaign hidden href=\"https://payhip.com/b/kh8iA?utm_source=social_hub&amp;utm_medium=website&amp;utm_campaign=chaos_premium\" rel=\"noopener noreferrer\" target=\"_blank\">Premium <span class=\"price\">€3.49</span> ↗</a> <span class=\"small\" data-pending-checkout=\"chaos_premium\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>",
+    "<a data-product-checkout=\"website_playbook\" data-checkout-campaign hidden href=\"https://payhip.com/b/xCQTj?utm_source=social_hub&amp;utm_medium=website&amp;utm_campaign=website_playbook\" rel=\"noopener noreferrer\" target=\"_blank\">Playbook <span class=\"price\">€9</span> ↗</a> <span class=\"small\" data-pending-checkout=\"website_playbook\" role=\"status\" hidden>Checkout is temporarily unavailable. The free resources remain available.</span>"
+  ],
+  "thank-you-card-after-moving.html": [
+    "<a class=\"button\" data-product-checkout=\"quickcards\" data-checkout-campaign hidden href=\"https://payhip.com/b/4YRqo?utm_source=article_moving_thank_you&amp;utm_medium=website&amp;utm_campaign=quickcards\" target=\"_blank\" rel=\"noopener noreferrer\">See QuickCards Studio on Payhip</a><p class=\"muted\" data-pending-checkout=\"quickcards\" role=\"status\" hidden>Checkout is temporarily unavailable. The writing tips above stay free.</p>"
+  ],
+  "tools/roi-calculator.html": [
+    "<a class=\"cta\" data-product=\"Bo4CA\" href=\"https://payhip.com/b/Bo4CA?utm_source=izzopac_free_calculator&amp;utm_medium=website&amp;utm_campaign=toolbox_launch\">Explore ROI Studio · €19 ↗</a>",
+    "<a data-product=\"Bo4CA\" href=\"https://payhip.com/b/Bo4CA\">Explore · €19 ↗</a>",
+    "<a data-product=\"FXWte\" href=\"https://payhip.com/b/FXWte\">Explore · €29 ↗</a>",
+    "<a data-product=\"TsARD\" href=\"https://payhip.com/b/TsARD\">Explore · €19 ↗</a>",
+    "<a data-product=\"mqa8e\" href=\"https://payhip.com/b/mqa8e\">Explore · €39 ↗</a>",
+    "<a data-product=\"Ijg8S\" href=\"https://payhip.com/b/Ijg8S\">Explore · €19 ↗</a>",
+    "<a data-product=\"Hh1UA\" href=\"https://payhip.com/b/Hh1UA\">Explore the bundle · €79 ↗</a>"
+  ],
+  "website-auditor.html": [
+    "<a data-product-checkout=\"website_playbook\" hidden class=\"checkout-link\" data-audit-event=\"payhip-click\" href=\"https://payhip.com/b/xCQTj\" target=\"_blank\" rel=\"noopener noreferrer\">Buy the Website Fix Playbook on Payhip</a><span class=\"note\" data-pending-checkout=\"website_playbook\" hidden>Checkout is temporarily unavailable. You can use the free checklist now.</span>"
+  ],
+  "website-fix-checklist.html": [
+    "<a class=\"cta\" data-product-checkout=\"website_playbook\" data-audit-event=\"payhip-click\" hidden href=\"https://payhip.com/b/xCQTj\" target=\"_blank\" rel=\"noopener noreferrer\">See the Website Fix Playbook on Payhip</a><p class=\"muted\" data-pending-checkout=\"website_playbook\" hidden>Checkout is temporarily unavailable. The five free checks above remain available.</p>"
+  ],
+  "website-review.html": [
+    "<a class=\"review-buy\" href=\"https://payhip.com/b/AhQ4D\" target=\"_blank\" rel=\"noopener noreferrer\">Order the €29 review on Payhip ↗</a>"
+  ]
+}

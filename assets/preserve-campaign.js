@@ -40,7 +40,12 @@
       safe('utm_source') === 'facebook' && safe('utm_medium') === 'organic_social' &&
       (facebookPage || (safe('utm_campaign') === 'quote30' && ['january_reply','cleaning_choice'].includes(safe('utm_content'))) ||
        (safe('utm_campaign') === 'jan27_free_followup' && safe('utm_content') === 'new_year_routine'));
-    if (!local && !playbook && !reminder) continue;
+    // Extend only the generated pause notices, never ordinary links.
+    const freeAlternative = target.origin === location.origin && [
+      'chaos-button.html', 'website-auditor.html', 'quote-follow-up-nl.html',
+      'quote-follow-up-fr.html', 'quote-follow-up-es.html'
+    ].includes(raw) && link.closest?.('[data-shop-paused]');
+    if (!local && !playbook && !reminder && !freeAlternative) continue;
     for (const key of required) target.searchParams.set(key, safe(key));
     if (keepContent) target.searchParams.set('utm_content', content);
     else target.searchParams.delete('utm_content');
