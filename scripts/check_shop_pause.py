@@ -101,6 +101,9 @@ def notice(page, code, original, index):
     price = re.search(r"€[0-9]+(?:[.,][0-9]+)?(?:, VAT included where applicable)?", original)
     line = (price[0] + " · ") if price else ""
     style = "".join(re.findall(r' (?:class|style)="[^"]*"', original.split(">")[0]))
+    if code == "Bo4CA" and not style:
+        # A wrapped inline link can leave the middle of its hit area on the parent.
+        style = ' style="display:block;margin-top:8px;padding:12px 0;line-height:20px"'
     link = ""
     if alternative:
         label, href = alternative
