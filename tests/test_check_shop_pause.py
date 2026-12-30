@@ -18,7 +18,8 @@ SPEC.loader.exec_module(shop)
 # and back word for word on its own page when the shop opens. Written out here, independent of shop.COPY.
 PURCHASE_WORDING = {
     "website-review.html": ["Pay €29 once through the secure Payhip checkout.", "See the €29 review ↗",
-                            "One-time €29 via Payhip.", "is a separate €9 digital download."],
+                            "One-time €29 via Payhip.", "is a separate €9 digital download.",
+                            "Personal Website Review (€29)", "Personal Website Review — €29"],
     "index.html": ["View Follow-Up Kit & checkout ↗", "PERSONAL WEBSITE CHECK · €29 ONE-TIME",
                    "Digital download · One-time purchase · VAT included where applicable; Payhip shows the final total before payment",
                    "Explore the €29 Personal Website Review ↗", "DIGITAL DOWNLOADS · SECURE CHECKOUT",
@@ -35,6 +36,18 @@ PURCHASE_WORDING = {
     "tools/roi-calculator.html": ["sold through Payhip. Prices are one-time", "What happens when I buy a toolkit?",
                                   "Payhip handles checkout and download delivery.", 'href="https://payhip.com/Izzopac">Shop</a>'],
     "chaos-button.html": ["Take Premium Offline", "Get 252 in the offline Premium edition"],
+    # CJR-88. "One-time purchase" may stay in the product details of the product pages, so these keep their context.
+    "quote-follow-up.html": ["a daily routine. One-time purchase.", "See the English kit (€17.99)"],
+    "quote-follow-up-nl.html": ["dagelijkse routine. Eenmalige aankoop.", "Engelstalige kit van € 17,99"],
+    "quote-follow-up-fr.html": ["routine quotidienne. Achat unique.", "kit en anglais à 17,99 €"],
+    "quote-follow-up-es.html": ["rutina diaria. Pago único.", "kit en inglés por 17,99 €"],
+    "free-follow-up.html": ["One-time purchase. VAT included where applicable; Payhip shows the final total before payment."],
+    "photography-booking-form-checklist.html": ["Explore the optional €9 Website Fix Playbook"],
+}
+# CJR-88: the same for two site scripts that write purchase wording into pages.
+ASSET_WORDING = {
+    "assets/related-tools.js": ["'Optional €9'", "'Optional €29'", "'Optional €17.99'", "'Optional €1.99'"],
+    "assets/engagement-steps.js": ["optional printable card maker for €1.99", "VAT included where applicable"],
 }
 
 
@@ -45,7 +58,7 @@ class ShopPauseCheck(unittest.TestCase):
         self.root = Path(temp.name)
         shutil.copytree(ROOT / "_shop", self.root / "_shop")
         self.catalog = json.loads((self.root / shop.CATALOG).read_text(encoding="utf-8"))
-        for name in self.catalog:
+        for name in [*self.catalog, *shop.ASSET_COPY]:
             dest = self.root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, dest)
@@ -87,7 +100,7 @@ class ShopPauseCheck(unittest.TestCase):
             self.assertTrue(all(count >= 0 for count in expected.values()), name)
             self.assertEqual(+expected, Counter(paused[name]), name)
             dropped += len(opened[name]) - len(paused[name])
-        self.assertEqual(dropped, 17)
+        self.assertEqual(dropped, 19)
         self.assertFalse(shop.Scan('<a href="https://payhip.com/Izzopac">Store</a>'
                                    '<a href="https://payhip.com/Izzopac/contact">Contact</a>').codes)
 
@@ -109,13 +122,32 @@ class ShopPauseCheck(unittest.TestCase):
                             self.assertNotIn(old, text(page), f"{page} still says this during the pause")
                         elif page == owner:
                             self.assertEqual(text(page).count(old), 1, f"{page} must show this again when open")
-        self.assertEqual(sum(map(len, shop.COPY.values())), 30)
+            for name, wording in ASSET_WORDING.items():
+                source = (self.root / name).read_text(encoding="utf-8")
+                for old in wording:
+                    if state == "paused":
+                        self.assertNotIn(old, source, f"{name} still says this during the pause")
+                    else:
+                        self.assertEqual(source.count(old), 1, f"{name} must show this again when open")
+            self.assertNotRegex((self.root / "assets/related-tools.js").read_text(encoding="utf-8")
+                                if state == "paused" else "", "€")
+        self.assertEqual(sum(map(len, shop.COPY.values())), 42)
+        self.assertEqual(sum(map(len, shop.ASSET_COPY.values())), 5)
+        for name, variants in shop.ASSET_COPY.items():
+            for old, new in variants:
+                self.assertNotIn("€", new, name)
         for page, variants in shop.COPY.items():
             self.assertIn(page, PURCHASE_WORDING)
             for old, new in variants:
                 self.assertNotIn("data-shop-paused", new, "a note beside a button is not counted as a notice")
                 self.assertEqual(shop.product(new), [])
                 self.assertNotIn("payhip.com/b/", new)
+
+    def test_switched_scripts_are_in_the_site(self):
+        # The scripts are skipped in a partial copy only. The site itself must have them.
+        self.assertEqual(sorted(shop.ASSET_COPY), sorted(ASSET_WORDING))
+        for name in shop.ASSET_COPY:
+            self.assertTrue((ROOT / name).is_file(), name)
 
     def test_unknown_or_hidden_checkout_in_new_page_aborts_before_writes(self):
         shop.check(self.root, "paused")
