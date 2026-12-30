@@ -87,7 +87,7 @@ class Scan(HTMLParser):
                 self.checkout.append(key)
 
 
-def notice(page, code, original, index):
+def pause_message(page, code):
     message = NAMES.get(code, "This product") + " is temporarily not for sale."
     alternative = FREE.get(code)
     if code == "kh8iA" and page == "chaos-button.html":
@@ -97,6 +97,18 @@ def notice(page, code, original, index):
     if code == "Q6StN" and page in LOCAL:
         message, label, href = LOCAL[page]
         alternative = label, href
+    return message, alternative
+
+
+def note(page, code):
+    """The pause sentence beside a button that stays. Not a notice: no product code is counted."""
+    message, (label, href) = pause_message(page, code)
+    return ('<span data-shop-note style="display:block;flex-basis:100%;margin:8px 0;overflow-wrap:anywhere">'
+            f'{message} <a data-preserve-campaign href="{href}">{label}</a></span>')
+
+
+def notice(page, code, original, index):
+    message, alternative = pause_message(page, code)
     # Keep displayed prices, but never style them as a purchase link.
     price = re.search(r"€[0-9]+(?:[.,][0-9]+)?(?:, VAT included where applicable)?", original)
     line = (price[0] + " · ") if price else ""
@@ -113,12 +125,97 @@ def notice(page, code, original, index):
             f'<span data-shop-paused="{code}">{message}{link}</span></span>')
 
 
+# Purchase wording beside the checkout links (CJR-86). Each (open, paused) pair is switched with the
+# shop, so the open wording returns unchanged when the shop reopens. A page can have several pairs.
+REVIEW_TOP = ('<a class="cta" href="#order">{}</a><a href="website-auditor.html?utm_source=website_review&amp;utm_medium=website'
+              '&amp;utm_campaign=free_first">Prefer free? Run the Website Auditor ↗</a>{}</div>')
+KIT_TOP = ('<div class="product-top-actions"><a class="cta" href="#purchase">{}</a> <a data-preserve-campaign href="free-follow-up.html'
+           '?utm_source=followup_product&amp;utm_medium=website&amp;utm_campaign=free_templates">{}</a>{}</div>')
+KIT_FREE = {"product.html": "Try three free message templates",
+            "product-nl.html": "Probeer drie gratis berichtsjablonen (Engels)",
+            "product-fr.html": "Essayer trois modèles de messages gratuits (en anglais)",
+            "product-es.html": "Prueba tres plantillas de mensajes gratuitas (en inglés)"}
+KIT_BUTTON = {"product.html": ("View kit &amp; checkout · €17.99", "See what the kit includes"),
+              "product-nl.html": ("Bekijk de kit en aankoopinfo · €17.99", "Bekijk wat er in de kit zit"),
+              "product-fr.html": ("Voir le kit et les conditions d’achat · €17.99", "Voir le contenu du kit"),
+              "product-es.html": ("Ver el kit y los detalles de compra · €17.99", "Ver qué incluye el kit")}
+COPY = {
+    "website-review.html": [
+        ("improvements. One-time €29 via Payhip.\">", "improvements. Temporarily not for sale.\">"),
+        (REVIEW_TOP.format("See the €29 review ↗", ""),
+         REVIEW_TOP.format("See what the review includes ↗", note("website-review.html", "AhQ4D"))),
+        ("<h3>Purchase</h3><p>Pay €29 once through the secure Payhip checkout.</p>",
+         "<h3>Purchase</h3><p>This website review is temporarily not for sale.</p>"),
+        ('Website Fix Playbook</a> is a separate €9 digital download.', 'Website Fix Playbook</a> is temporarily not for sale.'),
+    ],
+    "index.html": [
+        ('campaign=followup_shop">See Follow-Up Kit details ↗</a>',
+         'campaign=followup_shop">See Follow-Up Kit details ↗</a>' + note("index.html", "Q6StN")),
+        ('<p class="eyebrow">PERSONAL WEBSITE CHECK · €29 ONE-TIME</p>',
+         '<p class="eyebrow">PERSONAL WEBSITE CHECK · TEMPORARILY NOT FOR SALE</p>'),
+        ('campaign=personal_website_review">Explore the €29 Personal Website Review ↗</a>',
+         'campaign=personal_website_review">See what the review includes ↗</a>'),
+        ("No email required · Paid toolkits available from €19, VAT included where applicable</p>",
+         "No email required · Paid toolkits are temporarily not for sale</p>"),
+        ('<p class="eyebrow">DIGITAL DOWNLOADS · SECURE CHECKOUT</p>', '<p class="eyebrow">DIGITAL DOWNLOADS · SALES ARE PAUSED</p>'),
+        ('<p class="finder-intro">Browse the product details before buying. VAT is included where applicable; '
+         'Payhip shows the final total before payment.</p>',
+         '<p class="finder-intro">Sales are paused. You can still read the product details and use the free resources.</p>'),
+        ('campaign=followup_kit">View Follow-Up Kit &amp; checkout ↗</a>', 'campaign=followup_kit">See Follow-Up Kit details ↗</a>'),
+        ('<p class="recipe-note">Digital download · One-time purchase · VAT included where applicable; '
+         'Payhip shows the final total before payment</p>',
+         '<p class="recipe-note">This product is temporarily not for sale.</p>'),
+    ],
+    **{page: [(KIT_TOP.format(old, KIT_FREE[page], ""), KIT_TOP.format(new, KIT_FREE[page], note(page, "Q6StN")))]
+       for page, (old, new) in KIT_BUTTON.items()},
+    "start.html": [
+        ("Choose the digital download if it is useful to you.", "Paid downloads are temporarily not for sale."),
+        ('campaign=quickcards">See QuickCards — €1.99</a>',
+         'campaign=quickcards">See QuickCards details</a>' + note("start.html", "4YRqo")),
+    ],
+    "quickcards.html": [
+        ('font-weight:750">See the €1.99 digital download</a>',
+         'font-weight:750">See what QuickCards Studio includes</a>' + note("quickcards.html", "4YRqo")),
+        ("<p>Pay once and download the card maker and printable PDF through Payhip.</p>",
+         "<p>Sales are paused. The free card messages are available.</p>"),
+        ("<div><strong>Instant access after checkout.</strong> After checkout, Payhip provides the ZIP and emails a link "
+         "so you can download it again.</div>",
+         "<div><strong>Already bought it?</strong> Use the link Payhip emailed you to download it again.</div>"),
+    ],
+    "website-auditor.html": [
+        ('data-audit-event="recommendation-click">See the Website Fix Playbook (€9)</a>',
+         'data-audit-event="recommendation-click">See what the Website Fix Playbook includes</a>'),
+        ("For €29 one-time, request a focused manual review of up to three public pages and a concise report with three "
+         "prioritized improvements, delivered by email within two business days after receiving your website URL and briefing.",
+         "The personal review covers up to three public pages, with three prioritized improvements. "
+         "This website review is temporarily not for sale."),
+        ('campaign=personal_website_review">See what the €29 review includes</a>',
+         'campaign=personal_website_review">See what the review includes</a>'),
+        ("Download the ZIP after checkout to access the PDF and quick-start guide.", "The ZIP contains the PDF and quick-start guide."),
+    ],
+    "tools/roi-calculator.html": [
+        ("These are our own products, sold through Payhip. Prices are one-time, in EUR, VAT included where applicable.",
+         "These are our own products. They are temporarily not for sale."),
+        ("<summary>What happens when I buy a toolkit?</summary><p>Payhip handles checkout and download delivery. ",
+         "<summary>I already bought a toolkit. How do I open it?</summary><p>"),
+        ('<a href="https://payhip.com/Izzopac/contact">Contact</a> · <a href="https://payhip.com/Izzopac">Shop</a></span></footer>',
+         '<a href="https://payhip.com/Izzopac/contact">Contact</a></span></footer>'),
+    ],
+    "chaos-button.html": [
+        ('content="The Chaos Button — Play Free, Take Premium Offline">', 'content="The Chaos Button — Play Free">'),
+        ('content="Try 15 free conversation prompts. Get 252 in the offline Premium edition with six modes, a timer and scorekeeper.">',
+         'content="Try 15 free conversation prompts. Six modes, a timer and scorekeeper.">'),
+    ],
+}
+
+
 def pairs(page, blocks):
     for index, original in enumerate(blocks):
         code, = Scan(original).codes
         yield original, notice(page, code, original, index)
     if page in EXTRAS:
         yield EXTRAS[page]
+    yield from COPY.get(page, ())
     if page in NO_JS:
         yield "</head>", "<noscript><style>" + NO_JS[page] + "{display:none!important}</style></noscript></head>"
 
