@@ -47,7 +47,7 @@ Run `python scripts/validate_data.py` to validate both the tool directory and re
 
 ## Izzopac Payhip sales automation
 
-The storefront links to five Payhip products. The receiver currently covers the original four through PRODUCT_KEYS. Sales automation for the Review & Referral Kit is unverified. In addition, the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
+The storefront links to five Payhip products. Since 31 December 2026 the receiver covers all five through PRODUCT_KEYS, the Review & Referral Kit included; real sale delivery is unverified for every product. In addition, the previously deployed single-key receiver and private configuration still require a separately authorized update and verification. A deployed Worker/D1 backend provides sale/refund registration, protected follow-up drafts and private daily reports in Cloudflare D1. Public GitHub report publication has been removed. See [activation steps and verification limits](automation/README.md). The live database health check and scheduled report handler have been verified; real Payhip sale delivery and the first automatic timer execution remain unverified. No buyer data or secrets belong in this repository.
 
 ## Optional product updates
 
