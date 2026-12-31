@@ -214,5 +214,60 @@ class StorefrontCheckoutTests(unittest.TestCase):
                     self.check(page, lambda content: content.replace(price, "€999", 1), error="displayed prices changed")
 
 
+
+class ProductArticleTests(unittest.TestCase):
+    """Each article keeps its sitemap entry, hub link, guarded checkout and VAT-safe copy."""
+
+    def setUp(self):
+        self.config = CHECKER.load_checkout_config()
+        self.pages = CHECKER.check_sitemap()
+
+    def check(self, page, mutate, error, pages=None):
+        hub = CHECKER.ARTICLES[page][1]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (page, hub):
+                content = (ROOT / name).read_text(encoding="utf-8")
+                if name == page:
+                    content = mutate(content)
+                (root / name).write_text(content, encoding="utf-8")
+            with patch.object(CHECKER, "ROOT", root), patch.object(CHECKER, "ARTICLES", {page: CHECKER.ARTICLES[page]}):
+                with self.assertRaisesRegex(SystemExit, error):
+                    CHECKER.check_articles(self.pages if pages is None else pages, self.config)
+
+    def test_real_articles_pass(self):
+        self.assertEqual(len(CHECKER.ARTICLES), 3)
+        CHECKER.check_articles(self.pages, self.config)
+
+    def test_article_must_stay_in_sitemap(self):
+        for page in CHECKER.ARTICLES:
+            with self.subTest(page=page):
+                self.check(page, lambda content: content, "missing from sitemap", pages=self.pages - {page})
+
+    def test_article_must_stay_linked_from_its_free_page(self):
+        for page, (_, hub) in CHECKER.ARTICLES.items():
+            with self.subTest(page=page):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    (root / page).write_text((ROOT / page).read_text(encoding="utf-8"), encoding="utf-8")
+                    hub_content = (ROOT / hub).read_text(encoding="utf-8").replace(f'href="{page}"', 'href="#removed"')
+                    (root / hub).write_text(hub_content, encoding="utf-8")
+                    with patch.object(CHECKER, "ROOT", root), patch.object(CHECKER, "ARTICLES", {page: CHECKER.ARTICLES[page]}):
+                        with self.assertRaisesRegex(SystemExit, "must be linked from"):
+                            CHECKER.check_articles(self.pages, self.config)
+
+    def test_article_checkout_stays_guarded(self):
+        for page in CHECKER.ARTICLES:
+            with self.subTest(page=page):
+                self.check(page, lambda content: content.replace(" hidden href=", " href=", 1), "must be a hidden link")
+                self.check(page, lambda content: content.replace(" data-checkout-campaign", "", 1), "safe campaign defaults")
+
+    def test_article_must_not_show_prices_or_added_tax(self):
+        for page in CHECKER.ARTICLES:
+            with self.subTest(page=page):
+                self.check(page, lambda content: content.replace("</article>", "<p>Only €9.</p></article>", 1), "must not show prices")
+                self.check(page, lambda content: content.replace("</article>", "<p>+ applicable tax</p></article>", 1), "do not say tax is added")
+
+
 if __name__ == "__main__":
     unittest.main()

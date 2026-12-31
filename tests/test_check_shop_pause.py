@@ -69,7 +69,7 @@ class ShopPauseCheck(unittest.TestCase):
     def test_committed_tree(self):
         state, counts = shop.check(ROOT)
         self.assertIn(state, shop.STATES)
-        self.assertEqual((len(self.catalog), len(counts), sum(counts.values())), (13, 12, 24))
+        self.assertEqual((len(self.catalog), len(counts), sum(counts.values())), (16, 12, 27))
 
     def test_repeat_and_reverse_both_states(self):
         for state, other in (("open", "paused"), ("paused", "open")):

@@ -173,6 +173,13 @@ def local_links(page, target):
 SITEMAP_BASE = "https://cjrry1984-blip.github.io/-zero-cashflow/"
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 REQUIRED_SITEMAP = {"updates.html", "website-review.html"}
+# Product articles: listed, linked from their free page, one guarded Payhip link,
+# no displayed prices (Payhip shows the current price) and no outdated tax wording.
+ARTICLES = {
+    "thank-you-card-after-moving.html": ("quickcards", "quickcards-thank-you.html"),
+    "party-game-for-strangers.html": ("chaos_premium", "chaos-button.html"),
+    "slow-homepage-on-phone.html": ("website_playbook", "website-fix-checklist.html"),
+}
 
 
 def check_sitemap():
@@ -251,6 +258,33 @@ def check_crawl_discovery(pages):
     if not priority <= set(destinations("index.html")):
         raise SystemExit("Homepage must directly link the starter guide and seasonal messages")
     print(f"Crawl discovery checked: {len(reached)} sitemap pages reachable from homepage")
+
+
+def check_articles(pages, config):
+    for page, (key, hub) in ARTICLES.items():
+        if page not in pages:
+            raise SystemExit(f"{page}: product article missing from sitemap")
+        if not any(local_links(hub, page)):
+            raise SystemExit(f"{page}: product article must be linked from {hub}")
+        check_checkout_page(page, key, config)
+        tags = read_tags(page)
+        if not any(tag == "html" and attrs.get("lang") == "en" for tag, attrs in tags):
+            raise SystemExit(f"{page}: expected English language")
+        for tag, attrs in tags:
+            if "data-product-checkout" not in attrs:
+                continue
+            query = parse_qs(urlsplit(attrs.get("href") or "").query, keep_blank_values=True)
+            if ("data-checkout-campaign" not in attrs
+                    or set(query) != {"utm_source", "utm_medium", "utm_campaign"}
+                    or query.get("utm_medium") != ["website"]
+                    or any(len(values) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", values[0])
+                           for values in query.values())):
+                raise SystemExit(f"{page}: article checkout must keep safe campaign defaults")
+        content = (ROOT / page).read_text(encoding="utf-8")
+        if re.search(r"€\s?\d", content):
+            raise SystemExit(f"{page}: articles must not show prices")
+        if re.search(r"applicable tax", content, re.IGNORECASE):
+            raise SystemExit(f"{page}: Payhip prices include VAT; do not say tax is added")
 
 
 def check_seasonal_landing(page):
@@ -335,6 +369,7 @@ def main():
         check_storefront_checkouts(page, config)
     sitemap = check_sitemap()
     check_crawl_discovery(sitemap)
+    check_articles(sitemap, config)
     for page, key in REQUIRED.items():
         check_checkout_page(page, key, config)
         if not any(local_links("index.html", page)) or page not in sitemap:
@@ -438,7 +473,7 @@ def main():
     if not (ROOT / "assets/share-resource.js").is_file():
         raise SystemExit("Missing privacy-friendly share script")
     check_checkout_page("website-fix-checklist.html", "website_playbook", config)
-    print(f"Sales pages checked: 11 guarded checkouts (including 5 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons and free card discovery.")
+    print(f"Sales pages checked: 11 guarded checkouts (including 5 homepage and 2 starter guide placements), {len(landings)} search landings, sitemap, Payhip Follow, four opt-in CTAs, three share buttons, free card discovery and {len(ARTICLES)} product articles.")
 
 
 if __name__ == "__main__":

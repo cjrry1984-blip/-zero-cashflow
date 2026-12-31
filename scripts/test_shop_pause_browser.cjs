@@ -32,10 +32,13 @@ const products = {
   'website-fix-checklist.html': ['xCQTj'], 'photography-website-checklist.html': ['xCQTj'],
   'product.html': ['Q6StN'], 'product-nl.html': ['Q6StN'], 'product-fr.html': ['Q6StN'],
   'product-es.html': ['Q6StN'], 'website-review.html': ['AhQ4D'],
-  'tools/roi-calculator.html': ['Bo4CA', 'Bo4CA', 'FXWte', 'TsARD', 'mqa8e', 'Ijg8S', 'Hh1UA']
+  'tools/roi-calculator.html': ['Bo4CA', 'Bo4CA', 'FXWte', 'TsARD', 'mqa8e', 'Ijg8S', 'Hh1UA'],
+  'thank-you-card-after-moving.html': ['4YRqo'], 'party-game-for-strangers.html': ['kh8iA'],
+  'slow-homepage-on-phone.html': ['xCQTj']
 };
 const gated = new Set(['index.html', 'start.html', 'quickcards.html', 'website-auditor.html',
-  'website-fix-checklist.html', 'chaos-button.html']);
+  'website-fix-checklist.html', 'chaos-button.html', 'thank-you-card-after-moving.html',
+  'party-game-for-strangers.html', 'slow-homepage-on-phone.html']);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'izzopac-shop-'));
 function stage(state) {
   const folder = path.join(temp, state);
@@ -53,7 +56,7 @@ const notices = {
 };
 const names = {'4YRqo': 'QuickCards Studio', 'kh8iA': 'Chaos Button Premium', 'xCQTj': 'The Website Fix Playbook', 'AhQ4D': 'This website review'};
 const freeVersion = (page, product) => ({
-  '4YRqo': 'quickcards-birthday.html',
+  '4YRqo': page === 'thank-you-card-after-moving.html' ? 'quickcards-thank-you.html' : 'quickcards-birthday.html',
   'kh8iA': page === 'chaos-button.html' ? 'chaos-button.html#modeTitle' : 'chaos-button.html',
   'xCQTj': page === 'website-fix-checklist.html' ? 'website-auditor.html' : 'website-fix-checklist.html',
   'Q6StN': {'product-nl.html': 'quote-follow-up-nl.html', 'product-fr.html': 'quote-follow-up-fr.html', 'product-es.html': 'quote-follow-up-es.html'}[page] || 'free-follow-up.html',
@@ -176,8 +179,8 @@ async function inspect(page, file, state, js, widths, totals) {
           await inspect(page, file, state, javaScriptEnabled, widths, totals);
         }
         assert.deepEqual(totals, state === 'open'
-          ? {links: 24, visible: javaScriptEnabled ? 24 : 13, notices: 0, free: 0}
-          : {links: 0, visible: 0, notices: 24, free: 18});
+          ? {links: 27, visible: javaScriptEnabled ? 27 : 13, notices: 0, free: 0}
+          : {links: 0, visible: 0, notices: 27, free: 21});
         console.log(name, files.length, 'pages', JSON.stringify(totals));
       });
     }
