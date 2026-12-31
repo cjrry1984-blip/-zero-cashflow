@@ -21,6 +21,9 @@ jobs:
       - name: Verify the committed static shop and both modes
         run: python scripts/check_shop_pause.py
       - run: python -m unittest discover -s tests -p test_check_shop_pause.py -v
+      - name: Content-Security-Policy and referrer on every page (CJR-90)
+        run: python scripts/check_csp.py
+      - run: python -m unittest discover -s tests -p test_check_csp.py -v
       - name: Prepare open shop in this disposable runner for checkout regressions
         run: python scripts/check_shop_pause.py --set open
       - run: python scripts/check_sales_pages.py
@@ -53,6 +56,8 @@ jobs:
           python-version: "3.x"
       - name: Shop pause browser regressions
         run: node scripts/test_shop_pause_browser.cjs
+      - name: Content-Security-Policy browser regressions (CJR-90)
+        run: node scripts/test_csp_browser.cjs
       - name: Prepare open shop in this disposable runner for checkout regressions
         run: python scripts/check_shop_pause.py --set open
       - run: node scripts/test_product_i18n_browser.cjs
