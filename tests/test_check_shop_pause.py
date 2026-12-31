@@ -24,10 +24,11 @@ PURCHASE_WORDING = {
                    "Digital download · One-time purchase · VAT included where applicable; Payhip shows the final total before payment",
                    "Explore the €29 Personal Website Review ↗", "DIGITAL DOWNLOADS · SECURE CHECKOUT",
                    "Browse the product details before buying.", "Paid toolkits available from €19, VAT included where applicable"],
-    "product.html": ["View kit & checkout · €17.99"],
-    "product-nl.html": ["Bekijk de kit en aankoopinfo · €17.99"],
-    "product-fr.html": ["Voir le kit et les conditions d’achat · €17.99"],
-    "product-es.html": ["Ver el kit y los detalles de compra · €17.99"],
+    # CJR-104: the second sentence is the line under the buy button.
+    "product.html": ["View kit & checkout · €17.99", "Not ready to buy?"],
+    "product-nl.html": ["Bekijk de kit en aankoopinfo · €17.99", "Nog niet klaar om te kopen?"],
+    "product-fr.html": ["Voir le kit et les conditions d’achat · €17.99", "Pas encore prêt à acheter ?"],
+    "product-es.html": ["Ver el kit y los detalles de compra · €17.99", "¿Aún no quieres comprar?"],
     "start.html": ["Choose the digital download if it is useful to you.", "See QuickCards — €1.99"],
     "quickcards.html": ["See the €1.99 digital download", "Pay once and download the card maker and printable PDF through Payhip.",
                         "Instant access after checkout.", "After checkout, Payhip provides the ZIP"],
@@ -46,7 +47,17 @@ PURCHASE_WORDING = {
 }
 # CJR-88: the same for two site scripts that write purchase wording into pages.
 ASSET_WORDING = {
-    "assets/related-tools.js": ["'Optional €9'", "'Optional €29'", "'Optional €17.99'", "'Optional €1.99'"],
+    "assets/related-tools.js": ["'Optional €9'", "'Optional €29'", "'Optional €17.99'", "'Optional €1.99'",
+                                # CJR-104
+                                "See the structured guide before deciding to buy.",
+                                "Need inspiration before deciding?",
+                                "The printable studio remains an optional purchase.",
+                                "See whether the approach works for you before purchasing a toolkit.",
+                                "Bekijk of deze aanpak bij je past voordat je een toolkit koopt.",
+                                "Vérifiez si cette approche vous convient avant d’acheter un kit.",
+                                "Comprueba si este enfoque te sirve antes de comprar un kit.",
+                                "Not ready for a paid review?",
+                                "Start with free guidance or find the information you need before ordering."],
     "assets/engagement-steps.js": ["optional printable card maker for €1.99", "VAT included where applicable"],
 }
 
@@ -131,8 +142,8 @@ class ShopPauseCheck(unittest.TestCase):
                         self.assertEqual(source.count(old), 1, f"{name} must show this again when open")
             self.assertNotRegex((self.root / "assets/related-tools.js").read_text(encoding="utf-8")
                                 if state == "paused" else "", "€")
-        self.assertEqual(sum(map(len, shop.COPY.values())), 42)
-        self.assertEqual(sum(map(len, shop.ASSET_COPY.values())), 5)
+        self.assertEqual(sum(map(len, shop.COPY.values())), 46)
+        self.assertEqual(sum(map(len, shop.ASSET_COPY.values())), 14)
         for name, variants in shop.ASSET_COPY.items():
             for old, new in variants:
                 self.assertNotIn("€", new, name)

@@ -8,7 +8,7 @@
       intro: 'Your free scan is a starting point. Choose the next step that suits you.',
       links: [
         ['Free', 'Use the 5-step fix checklist', 'Pick two practical changes and retest your website.', 'website-fix-checklist.html'],
-        ['Optional', 'Explore the DIY Website Fix Playbook', 'See the structured guide before deciding to buy.', 'website-auditor.html#website-fix-playbook'],
+        ['Optional', 'Explore the DIY Website Fix Playbook', 'See what the structured guide covers.', 'website-auditor.html#website-fix-playbook'],
         ['Optional', 'Get a personal website review', 'A human review of up to three public pages.', 'website-review.html']
       ]
     },
@@ -22,8 +22,8 @@
       ]
     },
     'quickcards.html': {
-      title: 'Need inspiration before deciding?',
-      intro: 'Try our free wording ideas. The printable studio remains an optional purchase.',
+      title: 'Need some inspiration?',
+      intro: 'Try our free wording ideas. The printable studio is temporarily not for sale.',
       links: [
         ['Free', 'Birthday card ideas', 'Short personal messages you can adapt.', 'quickcards-birthday.html'],
         ['Free', 'Thank-you card ideas', 'Find the right words for a thoughtful note.', 'quickcards-thank-you.html'],
@@ -41,7 +41,7 @@
     },
     'product.html': {
       title: 'Try something free first',
-      intro: 'See whether the approach works for you before purchasing a toolkit.',
+      intro: 'See whether the approach works for you.',
       links: [
         ['Free', 'Copy three follow-up messages', 'Practical examples for enquiries and estimates.', 'free-follow-up.html'],
         ['Free', 'Calculate the value of saved time', 'Use the simple ROI calculator.', 'tools/roi-calculator.html'],
@@ -51,7 +51,7 @@
     'product-nl.html': {
       eyebrow: 'ONTDEK MEER',
       title: 'Probeer eerst iets gratis',
-      intro: 'Bekijk of deze aanpak bij je past voordat je een toolkit koopt.',
+      intro: 'Bekijk of deze aanpak bij je past.',
       action: 'Bekijk deze optie',
       privacy: 'Je hoeft niet in te loggen en er zijn geen trackingcookies nodig om deze links te bekijken. Betaalde producten en diensten blijven altijd optioneel.',
       links: [
@@ -63,7 +63,7 @@
     'product-fr.html': {
       eyebrow: 'POUR ALLER PLUS LOIN',
       title: 'Essayez d’abord une ressource gratuite',
-      intro: 'Vérifiez si cette approche vous convient avant d’acheter un kit.',
+      intro: 'Vérifiez si cette approche vous convient.',
       action: 'Découvrir cette option',
       privacy: 'Aucune connexion ni aucun cookie de suivi n’est nécessaire pour consulter ces liens. Les produits et services payants restent toujours facultatifs.',
       links: [
@@ -75,7 +75,7 @@
     'product-es.html': {
       eyebrow: 'SIGUE EXPLORANDO',
       title: 'Prueba primero un recurso gratuito',
-      intro: 'Comprueba si este enfoque te sirve antes de comprar un kit.',
+      intro: 'Comprueba si este enfoque te sirve.',
       action: 'Explorar esta opción',
       privacy: 'No necesitas iniciar sesión ni cookies de seguimiento para visitar estos enlaces. Los productos y servicios de pago siempre son opcionales.',
       links: [
@@ -94,8 +94,8 @@
       ]
     },
     'website-review.html': {
-      title: 'Not ready for a paid review?',
-      intro: 'Start with free guidance or find the information you need before ordering.',
+      title: 'Want to check your website yourself first?',
+      intro: 'Start with free guidance or find the information you need.',
       links: [
         ['Free', 'Run a website audit', 'Get a basic mobile Lighthouse snapshot.', 'website-auditor.html'],
         ['Free', 'Use the website fix checklist', 'Choose improvements you can make yourself.', 'website-fix-checklist.html'],
