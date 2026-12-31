@@ -112,7 +112,8 @@ for (const [language, file] of Object.entries(pages)) {
     assert.match(css, /flex-wrap\s*:\s*wrap/);
     assert.equal(nodes(html, 'form').length, 0, 'No collection or payment form is added');
     const scripts = nodes(html, 'script');
-    const allowed = ['assets/activate-checkout.js', 'assets/preserve-campaign.js', 'assets/related-tools.js'];
+    const allowed = ['assets/activate-checkout.js', 'assets/preserve-campaign.js', 'assets/related-tools.js',
+      'assets/audit-measurement.js'];
     assert.ok(scripts.length >= 2);
     for (const script of scripts) {
       assert.ok(allowed.includes(script.attrs.src), 'Only established local scripts are used');

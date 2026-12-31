@@ -276,6 +276,11 @@ def pairs(page, blocks):
     for index, original in enumerate(blocks):
         code, = Scan(original).codes
         yield original, notice(page, code, original, index)
+    # These pages only need the campaign helper for their paused alternatives.
+    if page in {"party-game-for-strangers.html", "slow-homepage-on-phone.html",
+                "thank-you-card-after-moving.html", "start.html",
+                "photography-website-checklist.html", "website-review.html"}:
+        yield "</body>", '<script src="assets/preserve-campaign.js" defer></script></body>'
     if page in EXTRAS:
         yield EXTRAS[page]
     yield from COPY.get(page, ())

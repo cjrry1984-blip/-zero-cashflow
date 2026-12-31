@@ -269,5 +269,76 @@ class ProductArticleTests(unittest.TestCase):
                 self.check(page, lambda content: content.replace("</article>", "<p>+ applicable tax</p></article>", 1), "do not say tax is added")
 
 
+class SitemapLastmodTests(unittest.TestCase):
+    """Every sitemap entry keeps one plain lastmod date (CJR-56)."""
+
+    def assert_rejected(self, transform):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in ROOT.rglob("*.html"):
+                if ".git" in path.parts:
+                    continue
+                target = root / path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(path.read_bytes())
+            sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+            changed = transform(sitemap)
+            self.assertNotEqual(changed, sitemap)
+            (root / "sitemap.xml").write_text(changed, encoding="utf-8")
+            with patch.object(CHECKER, "ROOT", root):
+                with self.assertRaisesRegex(SystemExit, "lastmod"):
+                    CHECKER.check_sitemap()
+
+    def test_real_sitemap_has_dates(self):
+        sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertEqual(sitemap.count("<lastmod>"), sitemap.count("<url>"))
+        CHECKER.check_sitemap()
+
+    def test_missing_duplicate_or_malformed_lastmod_is_rejected(self):
+        first = re.compile(r"<lastmod>[^<]*</lastmod>")
+        for transform in (
+                lambda s: first.sub("", s, count=1),
+                lambda s: s.replace("<lastmod>", "<lastmod>2026-12-28</lastmod><lastmod>", 1),
+                lambda s: first.sub("<lastmod>28-12-2026</lastmod>", s, count=1),
+                lambda s: first.sub("<lastmod>2026-13-01</lastmod>", s, count=1),
+                lambda s: first.sub("<lastmod></lastmod>", s, count=1)):
+            with self.subTest():
+                self.assert_rejected(transform)
+
+
+class ShareImageTests(unittest.TestCase):
+    """CJR-56: every listed page has one consistent landscape share image."""
+
+    def check(self, mutate=None, image=None, page="product-nl.html", error=None):
+        content = (ROOT / page).read_text(encoding="utf-8")
+        data = (ROOT / f"assets/share/{page[:-5]}.jpg").read_bytes() if image is None else image
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "assets/share").mkdir(parents=True)
+            (root / page).write_text(mutate(content) if mutate else content, encoding="utf-8")
+            (root / f"assets/share/{page[:-5]}.jpg").write_bytes(data)
+            with patch.object(CHECKER, "ROOT", root):
+                if error:
+                    with self.assertRaisesRegex(SystemExit, error):
+                        CHECKER.check_share_image(page)
+                else:
+                    CHECKER.check_share_image(page)
+
+    def test_all_listed_pages_pass(self):
+        for page in CHECKER.SHARE_IMAGE_PAGES:
+            with self.subTest(page=page):
+                self.check(page=page)
+
+    def test_missing_duplicate_or_other_image_is_rejected(self):
+        tag = re.compile(r'<meta property="og:image" [^>]*>')
+        self.check(lambda c: tag.sub("", c), error="missing or duplicate")
+        self.check(lambda c: tag.sub(lambda m: m[0] * 2, c), error="missing or duplicate")
+        self.check(lambda c: c.replace("share/product-nl.jpg", "share/product.jpg"), error="inconsistent")
+
+    def test_image_must_be_a_landscape_jpeg(self):
+        self.check(image=b"not an image", error="1200x630 JPEG")
+        self.check(image=(ROOT / "assets/campaign/chaos-launch.png").read_bytes(), error="1200x630 JPEG")
+
+
 if __name__ == "__main__":
     unittest.main()

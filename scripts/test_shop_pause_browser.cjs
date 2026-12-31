@@ -252,9 +252,87 @@ async function inspect(page, file, state, js, widths, totals) {
   });
   await check('campaign labels follow the existing rules on the free link', {}, async page => {
     const labels = 'utm_source=facebook&utm_medium=organic_social&utm_campaign=quickcards_free';
-    await open(page, 'quickcards.html?' + labels + '&email=private%40example.test');
-    assert.equal(new URL(await page.locator('[data-shop-paused] a').getAttribute('href')).search.slice(1), labels);
+    for (const [file, free] of [['quickcards.html', 'quickcards-birthday.html'], ['thank-you-card-after-moving.html', 'quickcards-thank-you.html']]) {
+      await open(page, file + '?' + labels + '&email=private%40example.test');
+      const link = new URL(await page.locator('[data-shop-paused] a').getAttribute('href'), page.url());
+      assert.equal(link.pathname.split('/').pop(), free);
+      assert.equal(link.search.slice(1), labels);
+    }
   });
+
+  // All 18 cross-page alternatives must keep public attribution independently
+  // of analytics. Three in-page anchors keep the current document instead.
+  for (const [source, medium, campaign, content] of [
+    ['facebook', 'organic_social', 'page_button'],
+    ['facebook', 'organic_social', 'page_welcome'],
+    ['pinterest', 'organic_social', 'quickcards_free', 'pin_thanks'],
+    ['pinterest', 'organic_social', 'quickcards_free', 'pin_unknown'],
+    ['itchio', 'game_directory', 'chaos_free'],
+    ['google', 'cpc', 'quote30']
+  ]) {
+    await check('paused free routes: ' + (content || campaign), {}, async page => {
+      const expected = new URLSearchParams({utm_source: source, utm_medium: medium, utm_campaign: campaign});
+      const query = new URLSearchParams(expected);
+      if (content) query.set('utm_content', content);
+      if (content === 'pin_thanks') expected.set('utm_content', content);
+      query.set('email', 'private@example.test');
+      query.set('redirect', 'private');
+      let links = 0, anchors = 0;
+      for (const file of Object.keys(products)) {
+        await open(page, file + '?' + query);
+        const routes = await page.locator('[data-shop-paused] a').evaluateAll(nodes =>
+          nodes.map(a => [a.closest('[data-shop-paused]').dataset.shopPaused, a.href]));
+        for (const [code, href] of routes) {
+          const url = new URL(href);
+          assert.equal(url.origin + url.pathname + url.hash, origin + basePath + freeVersion(file, code), file);
+          if (url.hash) {
+            assert.equal(url.pathname, basePath + file);
+            anchors++;
+          } else {
+            assert.deepEqual([...url.searchParams].sort(), [...expected].sort(), file + ' → ' + url.pathname);
+            links++;
+          }
+        }
+      }
+      assert.deepEqual({links, anchors}, {links: 18, anchors: 3});
+    });
+  }
+
+  for (const state of ['paused', 'open']) {
+    await check(state + ': consent, click type and withdrawal on Chaos', {state}, async page => {
+      await page.addInitScript(() => {
+        localStorage.setItem('izzopac_audit_measurement_v1', 'yes');
+        window.counts = [];
+        const original = window.fetch.bind(window);
+        window.fetch = (input, options) => {
+          const url = new URL(input, location.href);
+          if (url.origin !== 'https://izzopac-solutions.goatcounter.com') return original(input, options);
+          window.counts.push(url.searchParams.get('p'));
+          return Promise.resolve(new Response(null, {status: 204}));
+        };
+      });
+      await open(page, 'chaos-button.html?utm_source=itchio&utm_medium=game_directory&utm_campaign=chaos_free');
+      const link = page.locator(state === 'paused' ? '[data-shop-paused] a' : '[data-product-checkout]');
+      await link.waitFor({state: 'visible'});
+      await link.evaluate(a => a.addEventListener('click', event => event.preventDefault()));
+      const counts = () => page.evaluate(() => window.counts);
+      await link.click();
+      assert.deepEqual(await counts(), []);
+      await page.click('#audit-measure-decline');
+      await link.click();
+      assert.deepEqual(await counts(), []);
+      await page.click('#audit-measure-settings');
+      await page.click('#audit-measure-allow');
+      await link.click();
+      const expected = ['/shop/chaos-button/visit/itchio/chaos_free'];
+      if (state === 'open') expected.push('/shop/chaos-button/payhip-click/itchio/chaos_free');
+      assert.deepEqual(await counts(), expected);
+      await page.click('#audit-measure-settings');
+      await page.click('#audit-measure-decline');
+      await link.click();
+      assert.deepEqual(await counts(), expected);
+    });
+  }
 
   console.log(`Shop pause browser checks: ${results.filter(Boolean).length}/${results.length} passed.`);
   if (results.includes(false)) process.exitCode = 1;

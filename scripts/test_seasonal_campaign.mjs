@@ -124,6 +124,8 @@ async function visit(url, {copy = true, response} = {}) {
   for (const [, raw, inline] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     const attrs = attributes(raw);
     const name = attrs.src;
+    // The opt-in statistics script has its own tests (test_audit_measurement.mjs).
+    if (name === 'assets/audit-measurement.js') { assert.ok('defer' in attrs); continue; }
     if (name) {
       assert.ok(['assets/preserve-campaign.js', 'assets/related-tools.js',
         'assets/engagement-steps.js', 'assets/activate-checkout.js'].includes(name), name);

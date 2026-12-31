@@ -14,9 +14,15 @@ const campaign=single('utm_campaign')==='quote30' && social && params.getAll('ut
 const organicPost=source==='facebook' && medium==='organic_social' &&
  ((single('utm_campaign')==='jan27_free_followup' && variant==='new_year_routine') ||
   (single('utm_campaign')==='quote30' && variant==='cleaning_choice'));
+// Our Facebook page button and pinned welcome post arrive through the homepage and carry no variant.
+const facebookPage=source==='facebook' && medium==='organic_social' &&
+ ['page_button','page_welcome'].includes(single('utm_campaign')) && !params.has('utm_content');
 const sharedTool=source==='visitor_share' && medium==='share' && single('utm_campaign')==='quote_generator';
+// The Google Ads quote30 campaign keeps its own paid label; no other search source or medium qualifies.
+const googleAds=source==='google' && medium==='cpc' && single('utm_campaign')==='quote30';
+const knownVariant=['photo','freelance','es','nl','fr','january_reply'].includes(variant) || /^(question_a|example_b)_(en|nl|fr|es)$/.test(variant);
 function tagCampaign(url){
- if(organicPost || sharedTool){
+ if(organicPost || sharedTool || facebookPage){
   url.searchParams.set('utm_source',source);
   url.searchParams.set('utm_medium',medium);
   url.searchParams.set('utm_campaign',single('utm_campaign'));
@@ -24,10 +30,16 @@ function tagCampaign(url){
   else url.searchParams.delete('utm_content');
   return url;
  }
+ if(googleAds){
+  url.searchParams.set('utm_source','google');url.searchParams.set('utm_medium','cpc');
+  url.searchParams.set('utm_campaign','quote30');
+  if(knownVariant)url.searchParams.set('utm_content',variant);
+  return url;
+ }
  if(campaign){
   url.searchParams.set('utm_source',source);url.searchParams.set('utm_medium',medium==='paid_social'?'paid_social':'organic_social');
   url.searchParams.set('utm_campaign','quote30');
-  if(['photo','freelance','es','nl','fr','january_reply'].includes(variant) || /^(question_a|example_b)_(en|nl|fr|es)$/.test(variant))url.searchParams.set('utm_content',variant);
+  if(knownVariant)url.searchParams.set('utm_content',variant);
  }
  return url;
 }
