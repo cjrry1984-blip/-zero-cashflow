@@ -29,8 +29,9 @@ export function normalize(p, keys, now) {
  !Number.isSafeInteger(amount)||amount<0 || !/^[A-Z]{3}$/.test(p.currency)) throw Error('Invalid event');
  return {event_key: p.type==='paid'?`paid:${p.id}`:`refunded:${p.id}:${occurred}:${amount}`,
  transaction_id:p.id,type:p.type,occurred,received:now,currency:p.currency,amount,
- // No IP addresses, names, raw payload, signature or license keys stored.
- email:typeof p.email==='string' && p.email.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)?p.email:null,
+ // No buyer email addresses (since CJR-63), IP addresses, names, raw payload, signature or license keys stored.
+ // The column stays NULL, so the follow-up queue, its count and the private view stay empty for new events.
+ email:null,
  opted_out:p.unconsented_from_emails===false?0:1};
 }
 async function readBody(request) {

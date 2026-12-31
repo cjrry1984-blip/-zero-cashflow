@@ -8,8 +8,8 @@
       intro: 'Your free scan is a starting point. Choose the next step that suits you.',
       links: [
         ['Free', 'Use the 5-step fix checklist', 'Pick two practical changes and retest your website.', 'website-fix-checklist.html'],
-        ['Optional €9', 'Explore the DIY Website Fix Playbook', 'See the structured guide before deciding to buy.', 'website-auditor.html#website-fix-playbook'],
-        ['Optional €29', 'Get a personal website review', 'A human review of up to three public pages.', 'website-review.html']
+        ['Optional', 'Explore the DIY Website Fix Playbook', 'See the structured guide before deciding to buy.', 'website-auditor.html#website-fix-playbook'],
+        ['Optional', 'Get a personal website review', 'A human review of up to three public pages.', 'website-review.html']
       ]
     },
     'website-fix-checklist.html': {
@@ -88,7 +88,7 @@
       title: 'Your next step with customer enquiries',
       intro: 'Keep the free templates, or explore a more structured approach.',
       links: [
-        ['Optional €17.99', 'Explore the Follow-Up Kit', 'An Excel tracker, editable prompts and a daily routine.', 'product.html'],
+        ['Optional', 'Explore the Follow-Up Kit', 'An Excel tracker, editable prompts and a daily routine.', 'product.html'],
         ['Free', 'Estimate your time savings', 'Try the ROI calculator without signing up.', 'tools/roi-calculator.html'],
         ['Free', 'Review your website', 'Run a mobile website audit.', 'website-auditor.html']
       ]
@@ -118,7 +118,7 @@
       intro: 'Browse more free messages, or see what is included in QuickCards Studio.',
       links: [
         ...others.map(([slug, name]) => ['Free', name + ' message ideas', 'Copy and personalise an original message.', 'quickcards-' + slug + '.html']),
-        ['Optional €1.99', 'Explore QuickCards Studio', 'A printable, offline card maker and PDF designs.', 'quickcards.html']
+        ['Optional', 'Explore QuickCards Studio', 'A printable, offline card maker and PDF designs.', 'quickcards.html']
       ]
     };
   }
