@@ -139,6 +139,11 @@ KIT_BUTTON = {"product.html": ("View kit &amp; checkout · €17.99", "See what 
               "product-nl.html": ("Bekijk de kit en aankoopinfo · €17.99", "Bekijk wat er in de kit zit"),
               "product-fr.html": ("Voir le kit et les conditions d’achat · €17.99", "Voir le contenu du kit"),
               "product-es.html": ("Ver el kit y los detalles de compra · €17.99", "Ver qué incluye el kit")}
+# The line under the buy button of the product pages (CJR-104): (sentence, paused sentence).
+KIT_TRIAL = {"product.html": ("Not ready to buy?", "Want to see how it works?"),
+             "product-nl.html": ("Nog niet klaar om te kopen?", "Benieuwd hoe het werkt?"),
+             "product-fr.html": ("Pas encore prêt à acheter ?", "Envie de voir comment ça marche ?"),
+             "product-es.html": ("¿Aún no quieres comprar?", "¿Quieres ver cómo funciona?")}
 # The paid kit in the aside of the quote helper: (sentence, paused sentence, link text, paused link text).
 QUOTE_KIT = {
     "quote-follow-up.html": ("a daily routine. One-time purchase. VAT included where applicable.",
@@ -184,7 +189,8 @@ COPY = {
          'Payhip shows the final total before payment</p>',
          '<p class="recipe-note">This product is temporarily not for sale.</p>'),
     ],
-    **{page: [(KIT_TOP.format(old, KIT_FREE[page], ""), KIT_TOP.format(new, KIT_FREE[page], note(page, "Q6StN")))]
+    **{page: [(KIT_TOP.format(old, KIT_FREE[page], ""), KIT_TOP.format(new, KIT_FREE[page], note(page, "Q6StN"))),
+              ('<p class="product-trial">' + KIT_TRIAL[page][0] + " ", '<p class="product-trial">' + KIT_TRIAL[page][1] + " ")]
        for page, (old, new) in KIT_BUTTON.items()},
     "start.html": [
         ("Choose the digital download if it is useful to you.", "Paid downloads are temporarily not for sale."),
@@ -244,6 +250,18 @@ ASSET_COPY = {
         ("['Optional €29', 'Get a personal website review'", "['Optional', 'Get a personal website review'"),
         ("['Optional €17.99', 'Explore the Follow-Up Kit'", "['Optional', 'Explore the Follow-Up Kit'"),
         ("['Optional €1.99', 'Explore QuickCards Studio'", "['Optional', 'Explore QuickCards Studio'"),
+        # CJR-104: sentences that ask the visitor to buy or order first.
+        ("'See the structured guide before deciding to buy.'", "'See what the structured guide covers.'"),
+        ("'Need inspiration before deciding?'", "'Need some inspiration?'"),
+        ("'Try our free wording ideas. The printable studio remains an optional purchase.'",
+         "'Try our free wording ideas. The printable studio is temporarily not for sale.'"),
+        ("'See whether the approach works for you before purchasing a toolkit.'", "'See whether the approach works for you.'"),
+        ("'Bekijk of deze aanpak bij je past voordat je een toolkit koopt.'", "'Bekijk of deze aanpak bij je past.'"),
+        ("'Vérifiez si cette approche vous convient avant d’acheter un kit.'", "'Vérifiez si cette approche vous convient.'"),
+        ("'Comprueba si este enfoque te sirve antes de comprar un kit.'", "'Comprueba si este enfoque te sirve.'"),
+        ("'Not ready for a paid review?'", "'Want to check your website yourself first?'"),
+        ("'Start with free guidance or find the information you need before ordering.'",
+         "'Start with free guidance or find the information you need.'"),
     ],
     "assets/engagement-steps.js": [
         ("QuickCards Studio is an optional printable card maker for €1.99, VAT included where applicable.'",
