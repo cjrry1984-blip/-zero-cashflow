@@ -139,6 +139,22 @@ KIT_BUTTON = {"product.html": ("View kit &amp; checkout · €17.99", "See what 
               "product-nl.html": ("Bekijk de kit en aankoopinfo · €17.99", "Bekijk wat er in de kit zit"),
               "product-fr.html": ("Voir le kit et les conditions d’achat · €17.99", "Voir le contenu du kit"),
               "product-es.html": ("Ver el kit y los detalles de compra · €17.99", "Ver qué incluye el kit")}
+# The paid kit in the aside of the quote helper: (sentence, paused sentence, link text, paused link text).
+QUOTE_KIT = {
+    "quote-follow-up.html": ("a daily routine. One-time purchase. VAT included where applicable.",
+                             "a daily routine. This product is temporarily not for sale.",
+                             "See the English kit (€17.99) and examples", "See the English kit and examples"),
+    "quote-follow-up-nl.html": ("een dagelijkse routine. Eenmalige aankoop. Btw inbegrepen waar van toepassing.",
+                                "een dagelijkse routine. Dit product is tijdelijk niet te koop.",
+                                "Bekijk de Engelstalige kit van € 17,99 en de voorbeelden",
+                                "Bekijk de Engelstalige kit en de voorbeelden"),
+    "quote-follow-up-fr.html": ("une routine quotidienne. Achat unique. TVA incluse le cas échéant.",
+                                "une routine quotidienne. Ce produit n’est pas en vente pour le moment.",
+                                "Voir le kit en anglais à 17,99 € et les exemples", "Voir le kit en anglais et les exemples"),
+    "quote-follow-up-es.html": ("una rutina diaria. Pago único. IVA incluido cuando corresponda.",
+                                "una rutina diaria. Este producto no está a la venta temporalmente.",
+                                "Ver el kit en inglés por 17,99 € y los ejemplos", "Ver el kit en inglés y los ejemplos"),
+}
 COPY = {
     "website-review.html": [
         ("improvements. One-time €29 via Payhip.\">", "improvements. Temporarily not for sale.\">"),
@@ -147,6 +163,8 @@ COPY = {
         ("<h3>Purchase</h3><p>Pay €29 once through the secure Payhip checkout.</p>",
          "<h3>Purchase</h3><p>This website review is temporarily not for sale.</p>"),
         ('Website Fix Playbook</a> is a separate €9 digital download.', 'Website Fix Playbook</a> is temporarily not for sale.'),
+        ("<title>Personal Website Review (€29) | IZZOPAC SOLUTIONS</title>", "<title>Personal Website Review | IZZOPAC SOLUTIONS</title>"),
+        ('content="Personal Website Review — €29 | IZZOPAC">', 'content="Personal Website Review | IZZOPAC">'),
     ],
     "index.html": [
         ('campaign=followup_shop">See Follow-Up Kit details ↗</a>',
@@ -201,10 +219,35 @@ COPY = {
         ('<a href="https://payhip.com/Izzopac/contact">Contact</a> · <a href="https://payhip.com/Izzopac">Shop</a></span></footer>',
          '<a href="https://payhip.com/Izzopac/contact">Contact</a></span></footer>'),
     ],
+    **{page: [(sentence + "</p>", paused + "</p>"), (link + " →</a></aside>", paused_link + " →</a></aside>")]
+       for page, (sentence, paused, link, paused_link) in QUOTE_KIT.items()},
+    "free-follow-up.html": [
+        ('<p class="muted">One-time purchase. VAT included where applicable; Payhip shows the final total before payment.</p></section>',
+         '<p class="muted">This product is temporarily not for sale.</p></section>'),
+    ],
+    "photography-booking-form-checklist.html": [
+        ('#website-fix-playbook">Explore the optional €9 Website Fix Playbook</a></p>',
+         '#website-fix-playbook">Explore the Website Fix Playbook</a>'
+         + note("photography-booking-form-checklist.html", "xCQTj") + "</p>"),
+    ],
     "chaos-button.html": [
         ('content="The Chaos Button — Play Free, Take Premium Offline">', 'content="The Chaos Button — Play Free">'),
         ('content="Try 15 free conversation prompts. Get 252 in the offline Premium edition with six modes, a timer and scorekeeper.">',
          'content="Try 15 free conversation prompts. Six modes, a timer and scorekeeper.">'),
+    ],
+}
+
+# Site scripts that write purchase wording into pages (CJR-88). Switched with the pages, in the same way.
+ASSET_COPY = {
+    "assets/related-tools.js": [
+        ("['Optional €9', 'Explore the DIY Website Fix Playbook'", "['Optional', 'Explore the DIY Website Fix Playbook'"),
+        ("['Optional €29', 'Get a personal website review'", "['Optional', 'Get a personal website review'"),
+        ("['Optional €17.99', 'Explore the Follow-Up Kit'", "['Optional', 'Explore the Follow-Up Kit'"),
+        ("['Optional €1.99', 'Explore QuickCards Studio'", "['Optional', 'Explore QuickCards Studio'"),
+    ],
+    "assets/engagement-steps.js": [
+        ("QuickCards Studio is an optional printable card maker for €1.99, VAT included where applicable.'",
+         "QuickCards Studio is temporarily not for sale.'"),
     ],
 }
 
@@ -260,6 +303,17 @@ def check(root, target=None):
             require(text.count(old) == 1, f"{page}: missing or duplicate shop fragment")
             text = text.replace(old, new, 1)
         validate(page, text, codes, target)
+        if source != text:
+            pending[file] = text
+    for name, variants in ASSET_COPY.items():
+        file = root / name
+        if not file.is_file():  # a partial copy without this script, as in the unit tests
+            continue
+        source = text = file.read_text(encoding="utf-8")
+        for variant in variants:
+            old, new = variant[STATES.index(state)], variant[STATES.index(target)]
+            require(text.count(old) == 1, f"{name}: missing or duplicate shop fragment")
+            text = text.replace(old, new, 1)
         if source != text:
             pending[file] = text
     if state != target:
