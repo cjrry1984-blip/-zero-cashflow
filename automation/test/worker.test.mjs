@@ -28,8 +28,9 @@ test('atomic retry deduplication, product filter, queue, mark done, refund befor
  assert.ok(responses.every(r=>r.status===200));
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM events').get().n,1);
  await worker.fetch(post(await payload({id:'other',items:[{product_key:'other'}]})),env);
- let queue=await (await worker.fetch(admin('/followups'),env)).json(); assert.equal(queue.items.length,1);
- await worker.fetch(admin('/followups/done','fake-admin-token',{event_key:'paid:synthetic-1'}),env);
+ // No buyer email is stored (CJR-63), so the follow-up queue stays empty; marking done still reaches the paid row.
+ let queue=await (await worker.fetch(admin('/followups'),env)).json(); assert.equal(queue.items.length,0);
+ assert.equal((await (await worker.fetch(admin('/followups/done','fake-admin-token',{event_key:'paid:synthetic-1'}),env)).json()).updated,1);
  queue=await (await worker.fetch(admin('/followups'),env)).json();assert.equal(queue.items.length,0);
  const refund=await payload({id:'refund-first',type:'refunded',date_refunded:now-100,amount_refunded:500});
  await worker.fetch(post(refund),env);await worker.fetch(post(refund),env);
@@ -64,7 +65,7 @@ test('private scheduled report is persisted once per day without customer data',
  const rows=db.prepare('SELECT * FROM daily_reports').all();
  assert.equal(rows.length,1);
  assert.ok(!rows[0].report_json.includes('test@example.com'));
- assert.equal(JSON.parse(rows[0].report_json).followups_due,1);
+ assert.equal(JSON.parse(rows[0].report_json).followups_due,0);
 });
 
 test('all five storefront keys match and mixed baskets are counted once',async()=>{

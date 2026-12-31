@@ -68,6 +68,7 @@ async function call(env, request) {
   return {status: response.status, body: await response.json()};
 }
 // The row the contract requires for a stored event, written out independently of worker.mjs.
+// Since CJR-63 the buyer email address is never stored: the column is always NULL.
 function expectedRow(p, {followup_done = 0} = {}) {
   const paid = p.type === 'paid';
   const occurred = paid ? p.date : p.date_refunded;
@@ -75,7 +76,7 @@ function expectedRow(p, {followup_done = 0} = {}) {
   return {
     event_key: paid ? 'paid:' + p.id : `refunded:${p.id}:${occurred}:${amount}`,
     transaction_id: p.id, type: p.type, occurred, received: NOW,
-    currency: p.currency, amount, email: p.email, opted_out: 0, followup_done
+    currency: p.currency, amount, email: null, opted_out: 0, followup_done
   };
 }
 const byKey = rows => [...rows].sort((a, b) => a.event_key < b.event_key ? -1 : 1);
@@ -158,17 +159,17 @@ test('every rejected or ignored webhook leaves the database exactly unchanged', 
   assert.deepEqual(snapshot(broken.db), {events: [], reports: []});
 });
 
-test('buyer email and consent are mapped exactly and drive the follow-up queue', async t => {
+test('buyer email is never stored, consent is mapped exactly and the follow-up queue stays empty', async t => {
   clock(t);
   const {db, env} = setup();
   const long = 'a'.repeat(255 - '@example.com'.length) + '@example.com';
   const cases = [
     // [id, email sent, consent field sent, stored email, stored opted_out]
-    ['c-ok', 'ok@example.com', false, 'ok@example.com', 0],
-    ['c-true', 'yes@example.com', true, 'yes@example.com', 1],
-    ['c-missing', 'none@example.com', undefined, 'none@example.com', 1],
-    ['c-text', 'text@example.com', 'false', 'text@example.com', 1],
-    ['c-zero', 'zero@example.com', 0, 'zero@example.com', 1],
+    ['c-ok', 'ok@example.com', false, null, 0],
+    ['c-true', 'yes@example.com', true, null, 1],
+    ['c-missing', 'none@example.com', undefined, null, 1],
+    ['c-text', 'text@example.com', 'false', null, 1],
+    ['c-zero', 'zero@example.com', 0, null, 1],
     ['c-bad', 'not-an-email', false, null, 0],
     ['c-space', 'a b@example.com', false, null, 0],
     ['c-long', long, false, null, 0],
@@ -185,7 +186,7 @@ test('buyer email and consent are mapped exactly and drive the follow-up queue',
     .sort((a, b) => a.occurred - b.occurred)
     .map(r => ({event_key: r.event_key, email: r.email, occurred: r.occurred, draft: DRAFT}));
   assert.deepEqual(await call(env, admin('/followups')), {status: 200, body: {items: due, limit: 100}});
-  assert.deepEqual(due.map(item => item.event_key), ['paid:c-ok']);
+  assert.deepEqual(due, []);
 });
 
 test('a refund stores its own exact row and leaves the paid row untouched', async t => {
@@ -222,10 +223,9 @@ test('marking a follow-up done changes one field of one paid row only', async t 
     assert.deepEqual(await call(env, request), expected, label);
     assert.deepEqual(snapshot(db), {events: byKey(rows), reports: []}, label + ' must not change stored data');
   }
+  // Without a stored email (CJR-63) no paid row is eligible, so the queue is empty.
   const queue = await call(env, admin('/followups'));
-  assert.deepEqual(queue, {status: 200, body: {limit: 100, items: [
-    {event_key: 'paid:d-b', email: 'buyer@example.com', occurred: NOW - 5 * DAY, draft: DRAFT}
-  ]}});
+  assert.deepEqual(queue, {status: 200, body: {limit: 100, items: []}});
 });
 
 test('report totals equal an independent recount and the stored daily report matches', async t => {
@@ -262,7 +262,7 @@ test('report totals equal an independent recount and the stored daily report mat
   assert.equal(typeof warning, 'string');
   assert.deepEqual(report, {
     period_start: '2026-12-23T00:00:00.000Z', period_end: '2026-12-24T00:00:00.000Z',
-    totals: expectedTotals, followups_due: 1, last_received: NOW
+    totals: expectedTotals, followups_due: 0, last_received: NOW
   });
   const events = snapshot(db).events;
   await worker.scheduled({scheduledTime: NOW * 1000}, env);
